@@ -10,9 +10,13 @@
   }
 }
 
-/* Hide Firefox sidebar promo callouts */
+/* Hide Firefox sidebar promo callouts & FxA sign-in promo banner/dot */
 .pinned-tabs-callout,
-#sidebar-main [class*="callout"] {
+#sidebar-main [class*="callout"],
+#appMenu-fxa-sign-in-promo,
+.fxa-menu-sign-in-promo,
+#fxa-toolbar-menu-button::part(badge),
+#fxa-toolbar-menu-button .toolbarbutton-badge {
   display: none !important;
 }
 

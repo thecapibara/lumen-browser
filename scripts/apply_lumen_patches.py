@@ -434,6 +434,7 @@ def patch_mascot_svgs(root: Path, engine: Path) -> int:
         ("browser/themes/shared/sidebar/kit-tabs-devices-error.svg", emotions / "firefly_surprised.png", 128),
         ("browser/themes/shared/fxa/avatar-fox.svg", logo, 96),
         ("browser/themes/shared/fxa/avatar-fox-circle.svg", logo, 96),
+        ("browser/base/content/kit-signed-out.svg", emotions / "firefly_happy.png", 96),
     ]
     replaced = 0
     for rel_target, src_png, size in mapping:
