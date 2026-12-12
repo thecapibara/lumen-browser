@@ -39,6 +39,8 @@ defaultPref("browser.startup.homepage_override.mstone", "ignore");
 defaultPref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
 defaultPref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 defaultPref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+defaultPref("browser.newtabpage.activity-stream.feeds.asrouterfeed", false);
+defaultPref("browser.messaging-system.whatsNewPanel.enabled", false);
 defaultPref("browser.toolbars.bookmarks.visibility", "never");
 defaultPref("extensions.pocket.enabled", false);
 defaultPref("toolkit.telemetry.enabled", false);

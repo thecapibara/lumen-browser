@@ -75,17 +75,15 @@ function recordBlock(tabId) {
   }
 }
 
-browser.storage.local.get(["siteConfigs", "totalBlocked"]).then((data) => {
+browser.storage.local.get(["siteConfigs", "totalBlocked", "lumenOnboarded"]).then((data) => {
   if (data.siteConfigs && typeof data.siteConfigs === "object") {
     siteConfigs = data.siteConfigs;
   }
   if (typeof data.totalBlocked === "number") {
     totalBlocked = data.totalBlocked;
   }
-});
-
-browser.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "install") {
+  if (!data.lumenOnboarded) {
+    browser.storage.local.set({ lumenOnboarded: true });
     const onboardingUrl = browser.runtime.getURL("onboarding/index.html");
     setTimeout(async () => {
       try {
@@ -98,7 +96,7 @@ browser.runtime.onInstalled.addListener((details) => {
           await browser.tabs.remove(staleIds);
         }
       } catch (_) {}
-    }, 350);
+    }, 250);
   }
 });
 
