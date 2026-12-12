@@ -4,6 +4,7 @@
   const tabBlockedEl = document.getElementById("tabBlocked");
   const totalBlockedEl = document.getElementById("totalBlocked");
   const statusNoteEl = document.getElementById("statusNote");
+  const shieldMascotEl = document.getElementById("shieldMascot");
 
   let activeHost = "";
   let activeTabId = -1;
@@ -12,6 +13,7 @@
     toggleBtn.textContent = enabled ? "ON" : "OFF";
     toggleBtn.classList.toggle("is-off", !enabled);
     toggleBtn.setAttribute("aria-pressed", String(enabled));
+    if (shieldMascotEl) shieldMascotEl.classList.toggle("is-off", !enabled);
     statusNoteEl.textContent = enabled
       ? "Trackers and ads are blocked on this site."
       : "Shields are paused for this site.";

@@ -14,10 +14,12 @@
     happy: new Image(),
     surprised: new Image(),
     sad: new Image(),
+    celebrating: new Image(),
   };
   bodies.happy.src = "../assets/mascot/layers/bodies/body_happy_512.png";
   bodies.surprised.src = "../assets/mascot/layers/bodies/body_surprised_512.png";
   bodies.sad.src = "../assets/mascot/layers/bodies/body_sad_512.png";
+  bodies.celebrating.src = "../assets/mascot/layers/bodies/body_celebrating_512.png";
 
   const wingsImg = new Image();
   wingsImg.src = "../assets/mascot/layers/wings/wings_512.png";
@@ -403,7 +405,9 @@
 
     const bodyImg =
       state === "over"
-        ? bodies.sad
+        ? newBest
+          ? bodies.celebrating
+          : bodies.sad
         : player.vy < -1.8
         ? bodies.surprised
         : bodies.happy;

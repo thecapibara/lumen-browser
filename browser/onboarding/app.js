@@ -126,7 +126,7 @@
         state[group] = val;
         syncState();
         if (group === "shield" && state.firefly === "quiet") {
-          triggerMascotReaction(val === "strict" ? "angry" : "thinking");
+          triggerMascotReaction(val === "strict" ? "shield" : "thinking");
         } else if (group === "firefly" && val === "quiet") {
           if (reactionTimer) {
             clearTimeout(reactionTimer);

@@ -42,10 +42,16 @@ body {
 }
 
 .brand-icon {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   flex-shrink: 0;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.brand-icon.is-off {
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 .brand-title {

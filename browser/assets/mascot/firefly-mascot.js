@@ -19,9 +19,22 @@ class FireflyMascot extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
-    this._emotions = ['happy', 'angry', 'covering_eyes', 'surprised', 'sleeping', 'thinking', 'sad'];
+    this._emotions = [
+      'happy',
+      'angry',
+      'covering_eyes',
+      'surprised',
+      'sleeping',
+      'thinking',
+      'sad',
+      'shield',
+      'celebrating',
+      'waving_1',
+      'waving_2',
+    ];
     this._currentEmotion = 'happy';
     this._isTransitioning = false;
+    this._waveTimer = null;
   }
 
   connectedCallback() {
@@ -29,6 +42,10 @@ class FireflyMascot extends HTMLElement {
     this._applyEmotion(this.getAttribute('emotion') || 'happy', false);
     this._applyBuzz(this.getAttribute('buzz') || 'auto');
     this._applySize(this.getAttribute('size') || '180');
+  }
+
+  disconnectedCallback() {
+    this._stopWaving();
   }
 
   attributeChangedCallback(name, oldVal, newVal) {
@@ -40,8 +57,15 @@ class FireflyMascot extends HTMLElement {
   }
 
   setEmotion(emotion) {
-    if (this._emotions.includes(emotion)) {
+    if (emotion === 'waving' || this._emotions.includes(emotion)) {
       this.setAttribute('emotion', emotion);
+    }
+  }
+
+  _stopWaving() {
+    if (this._waveTimer) {
+      clearInterval(this._waveTimer);
+      this._waveTimer = null;
     }
   }
 
@@ -201,13 +225,28 @@ class FireflyMascot extends HTMLElement {
   }
 
   _applyEmotion(emotion, animate) {
-    if (!this._emotions.includes(emotion)) emotion = 'happy';
+    this._stopWaving();
+    const isWaving = emotion === 'waving';
+    if (!isWaving && !this._emotions.includes(emotion)) emotion = 'happy';
     this._currentEmotion = emotion;
 
-    const bodies = this.shadowRoot.querySelectorAll('.body-layer');
-    bodies.forEach((img) => {
-      img.classList.toggle('active', img.dataset.emotion === emotion);
-    });
+    const showFrame = (targetEmotion) => {
+      const bodies = this.shadowRoot.querySelectorAll('.body-layer');
+      bodies.forEach((img) => {
+        img.classList.toggle('active', img.dataset.emotion === targetEmotion);
+      });
+    };
+
+    if (isWaving) {
+      let frame = 0;
+      showFrame('waving_1');
+      this._waveTimer = setInterval(() => {
+        frame = 1 - frame;
+        showFrame(frame === 0 ? 'waving_1' : 'waving_2');
+      }, 320);
+    } else {
+      showFrame(emotion);
+    }
 
     // Aura & float tuning per emotion
     const palette = {
@@ -218,6 +257,11 @@ class FireflyMascot extends HTMLElement {
       sleeping:      ['rgba(255, 210, 120, 0.25)', 0.4, '5.0s'],
       thinking:      ['rgba(165, 216, 255, 0.40)', 0.7, '3.6s'],
       sad:           ['rgba(148, 179, 214, 0.30)', 0.45, '4.5s'],
+      shield:        ['rgba(94, 234, 212, 0.42)', 0.82, '3.0s'],
+      celebrating:   ['rgba(255, 215, 72, 0.70)', 1.0, '1.8s'],
+      waving:        ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
+      waving_1:      ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
+      waving_2:      ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
     }[emotion];
 
     this.style.setProperty('--aura-color', palette[0]);
@@ -249,6 +293,11 @@ class FireflyMascot extends HTMLElement {
         sleeping: 'off',
         thinking: 'calm',
         sad: 'calm',
+        shield: 'calm',
+        celebrating: 'turbo',
+        waving: 'normal',
+        waving_1: 'normal',
+        waving_2: 'normal',
       };
       resolved = map[this._currentEmotion] || 'normal';
     }
