@@ -95,7 +95,7 @@ jobs:
           choco install mozillabuild -y --no-progress
 
       - name: Shallow-clone Mozilla Firefox source
-        run: git clone --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
+        run: git clone -c core.longpaths=true -c core.autocrlf=false -c core.symlinks=false --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
 
       - name: Bootstrap, brand, build, and package Lumen (Windows x86_64)
         shell: pwsh
