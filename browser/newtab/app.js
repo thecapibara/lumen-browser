@@ -54,6 +54,9 @@
     theme: initialTheme,
     bgMode: "wallpaper", // wallpaper | solid
     engine: "ddg",
+    clockStyle: "bold", // bold | light | mono
+    clockCard: true,
+    blurWallpaper: false,
     showShortcuts: true,
     showClock: true,
     showStats: true,
@@ -240,8 +243,18 @@
     if (bgLayer) {
       bgLayer.classList.toggle("is-solid", prefs.bgMode === "solid");
     }
+    if (bgImage) {
+      bgImage.classList.toggle("is-blurred", Boolean(prefs.blurWallpaper));
+    }
     if (shortcutsWrap) shortcutsWrap.hidden = !prefs.showShortcuts;
-    if (clockWrap) clockWrap.hidden = !prefs.showClock;
+    if (clockWrap) {
+      clockWrap.hidden = !prefs.showClock;
+      clockWrap.classList.toggle("no-card", !prefs.clockCard);
+    }
+    if (clockEl) {
+      clockEl.classList.remove("style-bold", "style-light", "style-mono");
+      clockEl.classList.add(`style-${prefs.clockStyle || "bold"}`);
+    }
     if (statsCard) statsCard.hidden = !prefs.showStats;
     if (mascotWrap) mascotWrap.hidden = !prefs.showMascot;
     if (nextWallpaperBtn) nextWallpaperBtn.hidden = prefs.bgMode === "solid";
@@ -252,8 +265,13 @@
     document.querySelectorAll("[data-bg-pick]").forEach((b) => {
       b.classList.toggle("is-active", b.getAttribute("data-bg-pick") === prefs.bgMode);
     });
+    document.querySelectorAll("[data-clock-style]").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-clock-style") === prefs.clockStyle);
+    });
 
     const mapChecks = [
+      ["toggleClockCard", "clockCard"],
+      ["toggleBlur", "blurWallpaper"],
       ["toggleShortcuts", "showShortcuts"],
       ["toggleClock", "showClock"],
       ["toggleStats", "showStats"],
@@ -349,7 +367,20 @@
     });
   });
 
+  document.querySelectorAll("[data-clock-style]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextStyle = btn.getAttribute("data-clock-style");
+      if (nextStyle) {
+        prefs.clockStyle = nextStyle;
+        savePrefs();
+        applyPrefs(false);
+      }
+    });
+  });
+
   [
+    ["toggleClockCard", "clockCard"],
+    ["toggleBlur", "blurWallpaper"],
     ["toggleShortcuts", "showShortcuts"],
     ["toggleClock", "showClock"],
     ["toggleStats", "showStats"],

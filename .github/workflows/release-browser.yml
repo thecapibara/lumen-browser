@@ -1,0 +1,42 @@
+name: Lumen Browser Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate build preparation without full Mozilla download"
+        required: false
+        default: "true"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-lumen:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build & test Rust core
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: Build lumen-cli release binary
+        run: cargo build --release --manifest-path core/Cargo.toml -p lumen-cli
+
+      - name: Prepare Firefox Artifact Build tree
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
+          else
+            python3 scripts/prepare_firefox.py --platform ${{ matrix.platform }}
+          fi
+        shell: bash

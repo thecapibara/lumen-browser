@@ -60,11 +60,16 @@ body {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.45s ease, filter 0.3s ease, transform 0.3s ease;
 }
 
 .bg-image.is-loaded {
   opacity: 1;
+}
+
+.bg-image.is-blurred {
+  filter: blur(10px);
+  transform: scale(1.04);
 }
 
 .bg-layer.is-solid .bg-image,
@@ -247,6 +252,16 @@ html[data-theme="light"] .shortcut-label {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   user-select: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+}
+
+.clock-wrap.no-card {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 4px 12px;
 }
 
 .clock {
@@ -258,12 +273,41 @@ html[data-theme="light"] .shortcut-label {
   color: var(--text);
 }
 
+.clock.style-bold {
+  font-weight: 700;
+}
+
+.clock.style-light {
+  font-weight: 300;
+  font-size: clamp(50px, 6vw, 66px);
+  letter-spacing: -0.035em;
+}
+
+.clock.style-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
 .clock-date {
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+.clock-wrap.no-card .clock {
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.55);
+}
+
+.clock-wrap.no-card .clock-date {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="light"] .clock-wrap.no-card .clock,
+html[data-theme="light"] .clock-wrap.no-card .clock-date {
+  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.85);
 }
 
 .search-pill {

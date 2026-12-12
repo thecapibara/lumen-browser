@@ -2,6 +2,7 @@
   "name": "Lumen",
   "version": "0.1.0-alpha",
   "engine": "gecko",
+  "firefoxVersion": "136.0",
   "defaultLayout": "vertical",
   "defaultTheme": "dark",
   "defaultFireflyMode": "quiet",
