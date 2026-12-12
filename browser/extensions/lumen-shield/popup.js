@@ -1,22 +1,44 @@
 (() => {
   const siteHostEl = document.getElementById("siteHost");
-  const toggleBtn = document.getElementById("toggleBtn");
-  const tabBlockedEl = document.getElementById("tabBlocked");
-  const totalBlockedEl = document.getElementById("totalBlocked");
-  const statusNoteEl = document.getElementById("statusNote");
+  const siteStateEl = document.getElementById("siteState");
+  const masterToggle = document.getElementById("masterToggle");
   const shieldMascotEl = document.getElementById("shieldMascot");
+  const tabBlockedEl = document.getElementById("tabBlocked");
+  const advancedBox = document.getElementById("advancedBox");
+  const trackersSelect = document.getElementById("trackersSelect");
+  const httpsToggle = document.getElementById("httpsToggle");
+  const scriptsToggle = document.getElementById("scriptsToggle");
+  const fpToggle = document.getElementById("fpToggle");
+  const forgetToggle = document.getElementById("forgetToggle");
+  const openSettingsBtn = document.getElementById("openSettingsBtn");
+  const openNewTabBtn = document.getElementById("openNewTabBtn");
 
   let activeHost = "";
   let activeTabId = -1;
 
-  function renderToggle(enabled) {
-    toggleBtn.textContent = enabled ? "ON" : "OFF";
-    toggleBtn.classList.toggle("is-off", !enabled);
-    toggleBtn.setAttribute("aria-pressed", String(enabled));
+  function renderConfig(cfg) {
+    const enabled = Boolean(cfg.enabled);
+    masterToggle.checked = enabled;
+    siteStateEl.innerHTML = enabled
+      ? "Shields <strong>up</strong> for this site"
+      : "Shields <strong>down</strong> for this site";
     if (shieldMascotEl) shieldMascotEl.classList.toggle("is-off", !enabled);
-    statusNoteEl.textContent = enabled
-      ? "Trackers and ads are blocked on this site."
-      : "Shields are paused for this site.";
+    if (advancedBox) advancedBox.classList.toggle("is-disabled", !enabled);
+
+    trackersSelect.value = cfg.trackersLevel || "strict";
+    httpsToggle.checked = Boolean(cfg.httpsUpgrade);
+    scriptsToggle.checked = Boolean(cfg.blockScripts);
+    fpToggle.checked = Boolean(cfg.blockFingerprinting);
+    forgetToggle.checked = Boolean(cfg.forgetOnClose);
+  }
+
+  function patchConfig(patch) {
+    if (!activeHost) return;
+    browser.runtime
+      .sendMessage({ type: "update-site-config", host: activeHost, patch })
+      .then((res) => {
+        if (res && res.ok) renderConfig(res.config);
+      });
   }
 
   browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
@@ -35,19 +57,30 @@
       .then((res) => {
         if (!res) return;
         tabBlockedEl.textContent = String(res.tabBlocked || 0);
-        totalBlockedEl.textContent = String(res.totalBlocked || 0);
-        renderToggle(Boolean(res.enabled));
+        if (res.config) renderConfig(res.config);
       });
   });
 
-  toggleBtn.addEventListener("click", () => {
-    if (!activeHost) return;
-    browser.runtime
-      .sendMessage({ type: "toggle-site", host: activeHost })
-      .then((res) => {
-        if (res && res.ok) {
-          renderToggle(Boolean(res.enabled));
-        }
-      });
-  });
+  masterToggle.addEventListener("change", () => patchConfig({ enabled: masterToggle.checked }));
+  trackersSelect.addEventListener("change", () =>
+    patchConfig({ trackersLevel: trackersSelect.value })
+  );
+  httpsToggle.addEventListener("change", () => patchConfig({ httpsUpgrade: httpsToggle.checked }));
+  scriptsToggle.addEventListener("change", () => patchConfig({ blockScripts: scriptsToggle.checked }));
+  fpToggle.addEventListener("change", () => patchConfig({ blockFingerprinting: fpToggle.checked }));
+  forgetToggle.addEventListener("change", () => patchConfig({ forgetOnClose: forgetToggle.checked }));
+
+  if (openSettingsBtn) {
+    openSettingsBtn.addEventListener("click", () => {
+      browser.tabs.create({ url: browser.runtime.getURL("settings/index.html") });
+      window.close();
+    });
+  }
+
+  if (openNewTabBtn) {
+    openNewTabBtn.addEventListener("click", () => {
+      browser.tabs.create({ url: browser.runtime.getURL("newtab/index.html") });
+      window.close();
+    });
+  }
 })();

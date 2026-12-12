@@ -19,6 +19,9 @@
   "background": {
     "scripts": ["background.js"]
   },
+  "chrome_url_overrides": {
+    "newtab": "newtab/index.html"
+  },
   "browser_action": {
     "default_title": "Lumen Shield",
     "default_popup": "popup.html",

@@ -10,26 +10,78 @@
     <header class="head">
       <div class="brand">
         <img src="icons/mascot-shield.png" alt="Lumen Shield" class="brand-icon" id="shieldMascot" />
-        <div>
-          <div class="brand-title">Lumen Shield</div>
+        <div class="site-meta">
           <div class="site-host" id="siteHost">example.com</div>
+          <div class="site-state" id="siteState">Shields <strong>up</strong> for this site</div>
         </div>
       </div>
-      <button type="button" class="toggle-btn" id="toggleBtn" aria-pressed="true">ON</button>
+      <label class="switch" title="Toggle Lumen Shield for this site">
+        <input type="checkbox" id="masterToggle" checked />
+        <span class="slider"></span>
+      </label>
     </header>
 
-    <section class="stats">
-      <div class="stat-box">
-        <span class="stat-val" id="tabBlocked">0</span>
-        <span class="stat-lbl">Blocked on this tab</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-val" id="totalBlocked">0</span>
-        <span class="stat-lbl">Total blocked</span>
-      </div>
-    </section>
+    <div class="blocked-banner">
+      <span class="blocked-num" id="tabBlocked">0</span>
+      <span class="blocked-lbl">trackers, ads, and more blocked</span>
+    </div>
 
-    <p class="status-note" id="statusNote">Trackers and ads are blocked on this site.</p>
+    <details class="advanced" id="advancedBox" open>
+      <summary class="adv-summary">
+        <span>Advanced options</span>
+        <span class="adv-chevron">▾</span>
+      </summary>
+
+      <div class="adv-list">
+        <div class="adv-row">
+          <span class="adv-label">Block trackers &amp; ads</span>
+          <select id="trackersSelect" class="adv-select">
+            <option value="strict">Strict</option>
+            <option value="standard">Standard</option>
+            <option value="off">Allow all</option>
+          </select>
+        </div>
+
+        <label class="adv-row adv-toggle">
+          <span class="adv-label">Upgrade connections to HTTPS</span>
+          <span class="switch small">
+            <input type="checkbox" id="httpsToggle" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="adv-row adv-toggle">
+          <span class="adv-label">Block scripts</span>
+          <span class="switch small">
+            <input type="checkbox" id="scriptsToggle" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="adv-row adv-toggle">
+          <span class="adv-label">Block fingerprinting</span>
+          <span class="switch small">
+            <input type="checkbox" id="fpToggle" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="adv-row adv-toggle">
+          <span class="adv-label">Forget me when I close this site</span>
+          <span class="switch small">
+            <input type="checkbox" id="forgetToggle" />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+    </details>
+
+    <div class="actions-row">
+      <button type="button" class="action-btn" id="openNewTabBtn">New Tab</button>
+      <button type="button" class="action-btn" id="openSettingsBtn">Global Settings</button>
+    </div>
+
+    <p class="footer-note">If this site seems broken, try Shields down.</p>
   </div>
   <script src="popup.js"></script>
 </body>

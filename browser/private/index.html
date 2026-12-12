@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private Browsing — Lumen</title>
+  <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="private-shell">
+    <firefly-mascot
+      emotion="covering_eyes"
+      buzz="calm"
+      transition="spring"
+      size="124"
+      base-path="../assets/mascot/layers"
+    ></firefly-mascot>
+
+    <h1>Private Browsing</h1>
+    <p class="subtitle">
+      Lumen won't remember this window's history, cookies, site data, or form entries once you close it.
+    </p>
+
+    <form class="private-search" action="https://duckduckgo.com/" method="get">
+      <input
+        type="text"
+        name="q"
+        placeholder="Search privately with DuckDuckGo..."
+        autocomplete="off"
+        autofocus
+      />
+      <button type="submit">Search</button>
+    </form>
+
+    <ul class="guarantees">
+      <li>No browsing history or cookies saved after exit</li>
+      <li>Lumen Shield Strict tracker protection active</li>
+      <li>Firefly keeps its eyes covered — zero telemetry</li>
+    </ul>
+  </main>
+
+  <script src="../assets/mascot/firefly-mascot.js"></script>
+</body>
+</html>

@@ -427,8 +427,37 @@
     });
   }
 
-  // Quiet mascot night, live companion stats & click reaction
+  // Quiet mascot night, live extension/companion stats & click reaction
+  function renderLiveStats(blockedCount) {
+    if (typeof blockedCount !== "number" || blockedCount <= 0) return;
+    if (statBlockedEl) statBlockedEl.textContent = blockedCount.toLocaleString();
+    const kb = blockedCount * 48;
+    if (statBandwidthEl) {
+      statBandwidthEl.textContent =
+        kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+    }
+    const secs = Math.floor((blockedCount * 50) / 1000);
+    if (statTimeEl) {
+      statTimeEl.textContent =
+        secs >= 3600
+          ? `${(secs / 3600).toFixed(1)} hrs`
+          : secs >= 60
+          ? `${Math.floor(secs / 60)} min`
+          : `${secs} sec`;
+    }
+  }
+
   async function syncCompanionStats() {
+    if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
+      try {
+        const stored = await browser.storage.local.get(["totalBlocked"]);
+        if (typeof stored.totalBlocked === "number" && stored.totalBlocked > 0) {
+          renderLiveStats(stored.totalBlocked);
+          return;
+        }
+      } catch (_) {}
+    }
+
     try {
       const res = await fetch(`${COMPANION_URL}/api/shield/stats`, {
         signal: AbortSignal.timeout(500),

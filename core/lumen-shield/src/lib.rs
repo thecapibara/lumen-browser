@@ -105,6 +105,19 @@ impl LumenShield {
         }
     }
 
+    /// Loads an EasyList/EasyPrivacy `.txt` filter file from disk.
+    pub fn from_filter_file(path: &std::path::Path) -> std::io::Result<Self> {
+        let text = std::fs::read_to_string(path)?;
+        let mut filter_set = FilterSet::new(true);
+        filter_set.add_filter_list(text, ParseOptions::default());
+        let engine = Engine::new_with_filter_set(filter_set);
+        Ok(Self {
+            engine,
+            allowlisted_hosts: HashSet::new(),
+            stats: ShieldStats::default(),
+        })
+    }
+
     pub fn allow_site(&mut self, host: &str) {
         let normalized = normalize_host(host);
         if !normalized.is_empty() {
@@ -262,5 +275,25 @@ mod tests {
         };
         assert_eq!(stats.format_bytes(), "1.5 MB");
         assert_eq!(stats.format_time(), "1 min");
+    }
+
+    #[test]
+    fn loads_rules_from_filter_file() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let tmp = std::env::temp_dir().join(format!("lumen_easylist_{nonce}.txt"));
+        std::fs::write(&tmp, "! Lumen test list\n||ads.example.org^\n").unwrap();
+
+        let mut shield = LumenShield::from_filter_file(&tmp).unwrap();
+        let blocked = shield.check_request(
+            "https://ads.example.org/banner.js",
+            "https://news.example.com/",
+            "script",
+        );
+        assert!(blocked.blocked);
+
+        let _ = std::fs::remove_file(&tmp);
     }
 }

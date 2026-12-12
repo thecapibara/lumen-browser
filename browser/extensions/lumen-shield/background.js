@@ -19,7 +19,16 @@ const BLOCKED_DOMAINS = [
   "pubmatic.com"
 ];
 
-let allowlist = new Set();
+const DEFAULT_SITE_CONFIG = {
+  enabled: true,
+  trackersLevel: "strict",
+  httpsUpgrade: true,
+  blockScripts: false,
+  blockFingerprinting: true,
+  forgetOnClose: false
+};
+
+let siteConfigs = {};
 let totalBlocked = 0;
 const tabCounts = new Map();
 
@@ -33,6 +42,11 @@ function getHost(url) {
   } catch (_) {
     return "";
   }
+}
+
+function getSiteConfig(host) {
+  const key = normalizeHost(host);
+  return { ...DEFAULT_SITE_CONFIG, ...(siteConfigs[key] || {}) };
 }
 
 function matchesBlockedDomain(host) {
@@ -52,9 +66,18 @@ function updateBadge(tabId) {
   });
 }
 
-browser.storage.local.get(["allowlist", "totalBlocked"]).then((data) => {
-  if (Array.isArray(data.allowlist)) {
-    allowlist = new Set(data.allowlist.map(normalizeHost));
+function recordBlock(tabId) {
+  totalBlocked += 1;
+  browser.storage.local.set({ totalBlocked });
+  if (tabId >= 0) {
+    tabCounts.set(tabId, (tabCounts.get(tabId) || 0) + 1);
+    updateBadge(tabId);
+  }
+}
+
+browser.storage.local.get(["siteConfigs", "totalBlocked"]).then((data) => {
+  if (data.siteConfigs && typeof data.siteConfigs === "object") {
+    siteConfigs = data.siteConfigs;
   }
   if (typeof data.totalBlocked === "number") {
     totalBlocked = data.totalBlocked;
@@ -75,24 +98,28 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
 browser.webRequest.onBeforeRequest.addListener(
   (details) => {
     const targetHost = getHost(details.url);
-    if (!targetHost || !matchesBlockedDomain(targetHost)) {
+    const sourceHost = getHost(details.originUrl || details.documentUrl || details.url);
+    const cfg = getSiteConfig(sourceHost || targetHost);
+
+    if (!cfg.enabled) {
       return {};
     }
 
-    const sourceHost = getHost(details.originUrl || details.documentUrl || "");
-    if (sourceHost && allowlist.has(sourceHost)) {
-      return {};
+    if (cfg.httpsUpgrade && details.url.startsWith("http://") && targetHost && !targetHost.endsWith("localhost") && targetHost !== "127.0.0.1") {
+      return { redirectUrl: details.url.replace(/^http:\/\//, "https://") };
     }
 
-    totalBlocked += 1;
-    browser.storage.local.set({ totalBlocked });
-
-    if (details.tabId >= 0) {
-      tabCounts.set(details.tabId, (tabCounts.get(details.tabId) || 0) + 1);
-      updateBadge(details.tabId);
+    if (cfg.blockScripts && details.type === "script") {
+      recordBlock(details.tabId);
+      return { cancel: true };
     }
 
-    return { cancel: true };
+    if (cfg.trackersLevel !== "off" && targetHost && matchesBlockedDomain(targetHost)) {
+      recordBlock(details.tabId);
+      return { cancel: true };
+    }
+
+    return {};
   },
   { urls: ["<all_urls>"] },
   ["blocking"]
@@ -105,22 +132,19 @@ browser.runtime.onMessage.addListener((msg) => {
     const host = normalizeHost(msg.host);
     return Promise.resolve({
       host,
-      enabled: !allowlist.has(host),
+      config: getSiteConfig(host),
       tabBlocked: tabCounts.get(msg.tabId) || 0,
       totalBlocked
     });
   }
 
-  if (msg.type === "toggle-site") {
+  if (msg.type === "update-site-config") {
     const host = normalizeHost(msg.host);
     if (!host) return Promise.resolve({ ok: false });
-    if (allowlist.has(host)) {
-      allowlist.delete(host);
-    } else {
-      allowlist.add(host);
-    }
+    const next = { ...getSiteConfig(host), ...(msg.patch || {}) };
+    siteConfigs[host] = next;
     return browser.storage.local
-      .set({ allowlist: Array.from(allowlist) })
-      .then(() => ({ ok: true, enabled: !allowlist.has(host) }));
+      .set({ siteConfigs })
+      .then(() => ({ ok: true, config: next }));
   }
 });
