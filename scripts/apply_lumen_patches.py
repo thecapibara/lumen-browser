@@ -485,12 +485,15 @@ def patch_mascot_svgs(root: Path, engine: Path) -> int:
 
 def install_distribution_policies(root: Path, engine: Path) -> None:
     src = root / "browser" / "policies" / "policies.json"
-    dist_bin = engine / "obj-lumen-linux" / "dist" / "bin"
-    if not src.is_file() or not dist_bin.is_dir():
+    if not src.is_file():
         return
-    dst_dir = dist_bin / "distribution"
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dst_dir / "policies.json")
+    for objdir in engine.glob("obj-lumen-*"):
+        dist_bin = objdir / "dist" / "bin"
+        if not dist_bin.is_dir():
+            continue
+        dst_dir = dist_bin / "distribution"
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst_dir / "policies.json")
 
 
 def patch_neterror_game(engine: Path) -> None:

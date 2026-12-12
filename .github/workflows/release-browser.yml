@@ -19,8 +19,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Python dependencies
-        run: python -m pip install --upgrade pip pillow
+      - name: Install Python & Linux packaging dependencies
+        run: |
+          python -m pip install --upgrade pip pillow
+          sudo apt-get update
+          sudo apt-get install -y rpm libfuse2t64 || sudo apt-get install -y rpm libfuse2
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+            -o /usr/local/bin/appimagetool
+          sudo chmod +x /usr/local/bin/appimagetool
 
       - name: Shallow-clone Mozilla Firefox source
         run: git clone --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
@@ -41,8 +47,10 @@ jobs:
           ./mach build
           ./mach package
 
-      - name: Assemble standalone Lumen distribution archive
+      - name: Assemble Linux installers (AppImage, deb, rpm, tar.xz)
         run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.3.0-dev"; fi
           mkdir -p dist/lumen-browser/distribution/extensions
           tar -xJf engine/firefox/obj-lumen-linux/dist/firefox-*.tar.xz -C dist/lumen-browser --strip-components=1
           cp browser/policies/policies.json dist/lumen-browser/distribution/policies.json
@@ -55,12 +63,74 @@ jobs:
           EOF
           chmod +x dist/lumen-browser/lumen
           tar -cJf dist/lumen-browser-linux-x86_64.tar.xz -C dist lumen-browser
+          python3 installer/linux/package_linux.py \
+            --source dist/lumen-browser \
+            --version "$VER" \
+            --out dist \
+            --formats appimage,deb,rpm
 
-      - name: Upload Linux browser artifact
+      - name: Upload Linux browser installers
         uses: actions/upload-artifact@v4
         with:
           name: lumen-browser-linux
-          path: dist/lumen-browser-linux-x86_64.tar.xz
+          path: |
+            dist/lumen-browser-linux-x86_64.tar.xz
+            dist/Lumen-*-x86_64.AppImage
+            dist/lumen-browser_*_amd64.deb
+            dist/lumen-browser-*-x86_64.rpm
+
+  build-windows-browser:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies & MozillaBuild
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pillow
+          choco install mozillabuild -y --no-progress
+
+      - name: Shallow-clone Mozilla Firefox source
+        run: git clone --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
+
+      - name: Bootstrap, brand, build, and package Lumen (Windows x86_64)
+        shell: pwsh
+        run: |
+          Copy-Item browser/mozconfig.artifact-win engine/firefox/mozconfig
+          python scripts/apply_lumen_branding.py
+          python scripts/apply_lumen_patches.py
+          $bash = "C:\mozilla-build\msys2\usr\bin\bash.exe"
+          & $bash -lc "cd engine/firefox && ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode --no-system-changes && ./mach build && ./mach package"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Assemble Windows Inno Setup installer & portable zip
+        shell: pwsh
+        run: |
+          $ver = $env:GITHUB_REF_NAME -replace '^v',''
+          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.3.0-dev' }
+          New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
+          $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Select-Object -First 1
+          Expand-Archive -Path $zipPkg.FullName -DestinationPath dist/lumen-win-raw -Force
+          $inner = Get-ChildItem dist/lumen-win-raw -Directory | Select-Object -First 1
+          Copy-Item "$($inner.FullName)/*" dist/lumen-browser-win -Recurse -Force
+          Copy-Item browser/policies/policies.json dist/lumen-browser-win/distribution/policies.json
+          Invoke-WebRequest -Uri "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" `
+            -OutFile dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi
+          Compress-Archive -Path dist/lumen-browser-win/* -DestinationPath dist/lumen-browser-windows-x86_64.zip -Force
+          iscc "/DAppVersion=$ver" "/DSourceDir=..\..\dist\lumen-browser-win" installer/windows/lumen.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows browser installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-browser-windows
+          path: |
+            dist/Lumen-Setup-*-x86_64.exe
+            dist/lumen-browser-windows-x86_64.zip
 
   build-rust-core:
     strategy:
@@ -103,7 +173,7 @@ jobs:
           path: dist/lumen-core-${{ matrix.platform }}-x86_64.*
 
   publish-release:
-    needs: [build-linux-browser, build-rust-core]
+    needs: [build-linux-browser, build-windows-browser, build-rust-core]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -114,9 +184,10 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p release-files
-          cp artifacts/lumen-browser-linux/lumen-browser-linux-x86_64.tar.xz release-files/
-          cp artifacts/lumen-core-linux/lumen-core-linux-x86_64.tar.xz release-files/
-          cp artifacts/lumen-core-windows/lumen-core-windows-x86_64.zip release-files/
+          cp artifacts/lumen-browser-linux/* release-files/
+          cp artifacts/lumen-browser-windows/* release-files/
+          cp artifacts/lumen-core-linux/* release-files/
+          cp artifacts/lumen-core-windows/* release-files/
 
       - name: Publish GitHub Pre-Release
         uses: softprops/action-gh-release@v2
