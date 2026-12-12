@@ -416,7 +416,15 @@
     });
 
     if (moreSettingsLink) {
-      moreSettingsLink.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+      if (window.LumenNative) {
+        moreSettingsLink.href = "about:preferences";
+        moreSettingsLink.onclick = (e) => {
+          e.preventDefault();
+          window.LumenNative.openUrl("about:preferences", "tab");
+        };
+      } else {
+        moreSettingsLink.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+      }
     }
 
     renderClock();
@@ -741,7 +749,11 @@
         title: "Open Lumen Settings",
         tag: "Settings",
         run: () => {
-          window.location.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+          if (window.LumenNative) {
+            window.LumenNative.openUrl("about:preferences", "tab");
+          } else {
+            window.location.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+          }
         },
       },
       {
