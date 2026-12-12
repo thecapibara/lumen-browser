@@ -226,6 +226,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-companion"
+version = "0.1.0"
+dependencies = [
+ "lumen-shield",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lumen-core"
 version = "0.1.0"
 

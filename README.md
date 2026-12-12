@@ -4,8 +4,12 @@ A calm, privacy-first indie web browser for **Linux** and **Windows**, built on 
 
 ## Architecture
 
-- `browser/` — Mozilla/Firefox configuration (`lumen.js`), Lumen Dark & Light themes (`userChrome.css`, `userContent.css`), interactive First-Run Onboarding (`browser/onboarding/`), `mozconfig` files for Artifact Builds, and visual assets (`browser/assets/`).
-- `core/` — Rust workspace (`lumen-core` + `lumen-cli`) managing profile provisioning, layout/theme/shield/firefly preferences, and launching isolated dev profiles.
+- `browser/` — Mozilla/Firefox configuration (`lumen.js`), Lumen Dark & Light themes (`userChrome.css`, `userContent.css`), interactive First-Run Onboarding (`browser/onboarding/`), New Tab (`browser/newtab/` with `Ctrl+K` Command Palette), Offline Firefly game (`browser/offline/`), MV2 `lumen-shield` extension (`browser/extensions/lumen-shield/`), and branding (`browser/branding/lumen/`).
+- `core/` — Rust workspace:
+  - `lumen-core` — profile provisioning, `user.js`, and Mozilla Container `containers.json` workspaces.
+  - `lumen-cli` — CLI for `init-profile`, `apply`, `launch [--newtab]`, `profiles`, and `shield-check`.
+  - `lumen-shield` — Brave's `adblock-rust` engine wrapper.
+  - `lumen-companion` — local Rust loopback service & Native Messaging host for Shield stats and Firefly assistant.
 - `docs/` — Project roadmap and design notes.
 - `.github/workflows/` — Cross-platform CI for Linux (`ubuntu-latest`) and Windows (`windows-latest`).
 
