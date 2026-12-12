@@ -75,22 +75,32 @@ sidebar-main,
 }
 
 /* Native Lumen Shield button inside #page-action-buttons */
-#lumen-shield-button {
-  display: inline-flex;
+.urlbar-input-container[pageproxystate="invalid"] > #page-action-buttons > #lumen-shield-button,
+#identity-box.chromeUI ~ #page-action-buttons > #lumen-shield-button,
+#page-action-buttons > #lumen-shield-button {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
   align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   gap: 4px;
   padding-inline: 5px;
   border-radius: 6px;
+  cursor: pointer;
 }
 
 #lumen-shield-button-icon {
   list-style-image: url("chrome://browser/content/lumen/chrome/lumen-shield-icon.svg");
+  background: url("chrome://browser/content/lumen/chrome/lumen-shield-icon.svg") center/16px 16px no-repeat;
   width: 16px;
   height: 16px;
 }
 
 #lumen-shield-button[shields-down="true"] #lumen-shield-button-icon {
   list-style-image: url("chrome://browser/content/lumen/chrome/lumen-shield-off.svg");
+  background-image: url("chrome://browser/content/lumen/chrome/lumen-shield-off.svg");
 }
 
 #lumen-shield-badge {
