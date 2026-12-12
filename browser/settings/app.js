@@ -4,6 +4,35 @@
   const ALLOWLIST_KEY = "lumen.shield.allowlist.v1";
   const AI_KEY = "lumen.ai.config.v1";
 
+  let nativeStoreCache = null;
+  function getNativeStore() {
+    if (!window.LumenNative) return null;
+    if (!nativeStoreCache) {
+      try {
+        nativeStoreCache = JSON.parse(window.LumenNative.getStorageJson() || "{}") || {};
+      } catch (_) {
+        nativeStoreCache = {};
+      }
+    }
+    return nativeStoreCache;
+  }
+
+  function lumenGet(key) {
+    const store = getNativeStore();
+    if (store) return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    return localStorage.getItem(key);
+  }
+
+  function lumenSet(key, val) {
+    const store = getNativeStore();
+    if (store && window.LumenNative) {
+      store[key] = String(val);
+      window.LumenNative.setStorageItem(key, String(val));
+      return;
+    }
+    localStorage.setItem(key, String(val));
+  }
+
   const nt = {
     theme: "dark",
     accent: "amber",
@@ -33,10 +62,10 @@
   let allowlist = [];
 
   try {
-    Object.assign(nt, JSON.parse(localStorage.getItem(NEWTAB_KEY) || "null") || {});
-    Object.assign(ob, JSON.parse(localStorage.getItem(ONBOARDING_KEY) || "null") || {});
-    Object.assign(ai, JSON.parse(localStorage.getItem(AI_KEY) || "null") || {});
-    const savedAllow = JSON.parse(localStorage.getItem(ALLOWLIST_KEY) || "null");
+    Object.assign(nt, JSON.parse(lumenGet(NEWTAB_KEY) || "null") || {});
+    Object.assign(ob, JSON.parse(lumenGet(ONBOARDING_KEY) || "null") || {});
+    Object.assign(ai, JSON.parse(lumenGet(AI_KEY) || "null") || {});
+    const savedAllow = JSON.parse(lumenGet(ALLOWLIST_KEY) || "null");
     if (Array.isArray(savedAllow)) allowlist = savedAllow;
 
     const params = new URLSearchParams(window.location.search);
@@ -50,10 +79,15 @@
 
   function saveAll() {
     try {
-      localStorage.setItem(NEWTAB_KEY, JSON.stringify(nt));
-      localStorage.setItem(ONBOARDING_KEY, JSON.stringify(ob));
-      localStorage.setItem(ALLOWLIST_KEY, JSON.stringify(allowlist));
-      localStorage.setItem(AI_KEY, JSON.stringify(ai));
+      lumenSet(NEWTAB_KEY, JSON.stringify(nt));
+      lumenSet(ONBOARDING_KEY, JSON.stringify(ob));
+      lumenSet(ALLOWLIST_KEY, JSON.stringify(allowlist));
+      lumenSet(AI_KEY, JSON.stringify(ai));
+      window.LumenNative?.applyBrowserSettings({
+        layout: ob.layout,
+        theme: ob.theme || nt.theme,
+        shield: ob.shield,
+      });
     } catch (_) {}
   }
 
@@ -63,7 +97,15 @@
 
     const backLink = document.getElementById("backToNewTab");
     if (backLink) {
-      backLink.href = `../newtab/index.html?theme=${encodeURIComponent(nt.theme)}&accent=${encodeURIComponent(nt.accent || "amber")}`;
+      if (window.LumenNative) {
+        backLink.href = "about:newtab";
+        backLink.onclick = (e) => {
+          e.preventDefault();
+          window.LumenNative.openUrl("about:newtab", "current");
+        };
+      } else {
+        backLink.href = `../newtab/index.html?theme=${encodeURIComponent(nt.theme)}&accent=${encodeURIComponent(nt.accent || "amber")}`;
+      }
     }
 
     document.querySelectorAll("[data-nt]").forEach((btn) => {

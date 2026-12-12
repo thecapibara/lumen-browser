@@ -1,6 +1,35 @@
 (() => {
   const STORAGE_KEY = "lumen.onboarding.config.v1";
 
+  let nativeStoreCache = null;
+  function getNativeStore() {
+    if (!window.LumenNative) return null;
+    if (!nativeStoreCache) {
+      try {
+        nativeStoreCache = JSON.parse(window.LumenNative.getStorageJson() || "{}") || {};
+      } catch (_) {
+        nativeStoreCache = {};
+      }
+    }
+    return nativeStoreCache;
+  }
+
+  function lumenGet(key) {
+    const store = getNativeStore();
+    if (store) return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    return localStorage.getItem(key);
+  }
+
+  function lumenSet(key, val) {
+    const store = getNativeStore();
+    if (store && window.LumenNative) {
+      store[key] = String(val);
+      window.LumenNative.setStorageItem(key, String(val));
+      return;
+    }
+    localStorage.setItem(key, String(val));
+  }
+
   const state = {
     layout: "vertical",
     theme: "dark",
@@ -9,7 +38,7 @@
   };
 
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const saved = JSON.parse(lumenGet(STORAGE_KEY) || "null");
     if (saved && typeof saved === "object") {
       Object.assign(state, saved);
     }
@@ -94,7 +123,7 @@
     }
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      lumenSet(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {
       // Ignore storage errors
     }
@@ -124,6 +153,11 @@
       if (group && val) {
         state[group] = val;
         syncState();
+        window.LumenNative?.applyBrowserSettings({
+          layout: state.layout,
+          theme: state.theme,
+          shield: state.shield,
+        });
         if (group === "shield" && state.firefly === "quiet") {
           triggerMascotReaction(val === "strict" ? "shield" : "thinking");
         } else if (group === "firefly" && val === "quiet") {
@@ -143,6 +177,21 @@
   if (backBtn) backBtn.addEventListener("click", () => goToStep(currentStep - 1));
   if (nextBtn) nextBtn.addEventListener("click", () => goToStep(currentStep + 1));
   if (revisitBtn) revisitBtn.addEventListener("click", () => goToStep(1));
+
+  const finishBtn = document.getElementById("finishBtn");
+  if (finishBtn) {
+    finishBtn.addEventListener("click", (e) => {
+      if (!window.LumenNative) return;
+      e.preventDefault();
+      window.LumenNative.applyBrowserSettings({
+        layout: state.layout,
+        theme: state.theme,
+        shield: state.shield,
+        onboardingCompleted: true,
+      });
+      window.LumenNative.openUrl("about:newtab", "current");
+    });
+  }
 
   dots.forEach((d) => {
     d.addEventListener("click", () => {

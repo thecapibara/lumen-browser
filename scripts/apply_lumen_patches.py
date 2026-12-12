@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""Apply Lumen Browser native UI, Shield, and pref patches to engine/firefox (idempotent).
+
+Must be run after scripts/apply_lumen_branding.py. Only modifies JS/MJS, XHTML,
+CSS, jar.mn, moz.build, and pref files so Artifact Builds remain fast (~30s).
+
+Usage:
+    python3 scripts/apply_lumen_patches.py [--engine engine/firefox]
+"""
+
+import argparse
+import re
+import shutil
+import sys
+from pathlib import Path
+
+UI_SUBDIRS = ("newtab", "onboarding", "settings", "offline", "private")
+ASSET_SUBDIRS = ("assets", "chrome")
+
+
+def upsert_marker_block(text: str, begin: str, end: str, block: str, anchor: str, before: bool = False) -> str:
+    full_block = f"{begin}\n{block}\n{end}"
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
+    if pattern.search(text):
+        return pattern.sub(lambda _: full_block, text, count=1)
+    if anchor not in text:
+        raise RuntimeError(f"Anchor not found: {anchor!r}")
+    if before:
+        return text.replace(anchor, f"{full_block}\n{anchor}", 1)
+    return text.replace(anchor, f"{anchor}\n{full_block}", 1)
+
+
+def copy_lumen_tree(root: Path, engine: Path) -> list[str]:
+    lumen_dst = engine / "browser" / "base" / "content" / "lumen"
+    if lumen_dst.exists():
+        shutil.rmtree(lumen_dst)
+    lumen_dst.mkdir(parents=True, exist_ok=True)
+
+    for sub in (*UI_SUBDIRS, *ASSET_SUBDIRS):
+        src = root / "browser" / sub
+        if not src.is_dir():
+            raise RuntimeError(f"Missing source directory: {src}")
+        shutil.copytree(src, lumen_dst / sub)
+
+    # Inject <base href="chrome://browser/content/lumen/<sub>/" /> into copied HTML pages
+    for sub in UI_SUBDIRS:
+        index_file = lumen_dst / sub / "index.html"
+        if not index_file.is_file():
+            continue
+        html = index_file.read_text(encoding="utf-8")
+        base_tag = f'<base href="chrome://browser/content/lumen/{sub}/" />'
+        if base_tag not in html:
+            html = html.replace("<head>", f"<head>\n  {base_tag}", 1)
+            index_file.write_text(html, encoding="utf-8")
+
+    # Copy JSWindowActors into browser/actors/
+    actors_dst = engine / "browser" / "actors"
+    for actor in ("LumenBridgeParent.sys.mjs", "LumenBridgeChild.sys.mjs"):
+        shutil.copy2(root / "browser" / "chrome" / actor, actors_dst / actor)
+
+    rel_files = sorted(
+        p.relative_to(lumen_dst).as_posix()
+        for p in lumen_dst.rglob("*")
+        if p.is_file()
+    )
+    for rel in rel_files:
+        if " " in rel:
+            raise RuntimeError(f"Spaces not supported in jar.mn path: {rel}")
+    return rel_files
+
+
+def patch_actors_mozbuild(engine: Path) -> None:
+    path = engine / "browser" / "actors" / "moz.build"
+    text = path.read_text(encoding="utf-8")
+    anchor = '    "LinkHandlerParent.sys.mjs",'
+    if "LumenBridgeChild.sys.mjs" in text:
+        return
+    if anchor not in text:
+        raise RuntimeError(f"Anchor not found in {path}")
+    insert = (
+        f"{anchor}\n"
+        '    "LumenBridgeChild.sys.mjs",\n'
+        '    "LumenBridgeParent.sys.mjs",'
+    )
+    path.write_text(text.replace(anchor, insert, 1), encoding="utf-8")
+
+
+def patch_base_jar(engine: Path, rel_files: list[str]) -> None:
+    path = engine / "browser" / "base" / "jar.mn"
+    text = path.read_text(encoding="utf-8")
+    begin = "# --- LUMEN-BEGIN ---"
+    end = "# --- LUMEN-END ---"
+    lines = [f"        content/browser/lumen/{rel} (content/lumen/{rel})" for rel in rel_files]
+    block = "\n".join(lines)
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
+    full_block = f"{begin}\n{block}\n{end}"
+    if pattern.search(text):
+        text = pattern.sub(lambda _: full_block, text, count=1)
+    else:
+        text = text.rstrip() + "\n" + full_block + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_newtab_redirector(engine: Path) -> None:
+    path = engine / "browser" / "components" / "newtab" / "AboutNewTabRedirector.sys.mjs"
+    text = path.read_text(encoding="utf-8")
+
+    # 1. Override defaultURL
+    default_begin = "  /* LUMEN-DEFAULT-URL-BEGIN */"
+    default_end = "  /* LUMEN-DEFAULT-URL-END */"
+    default_block = """  get defaultURL() {
+    return "chrome://browser/content/lumen/newtab/index.html";
+  }"""
+    if default_begin not in text:
+        m = re.search(
+            r"  get defaultURL\(\) \{.*?\n  \}",
+            text,
+            re.DOTALL,
+        )
+        if not m:
+            raise RuntimeError("Could not find get defaultURL() in AboutNewTabRedirector.sys.mjs")
+        text = text[:m.start()] + f"{default_begin}\n{default_block}\n{default_end}" + text[m.end():]
+    else:
+        text = upsert_marker_block(text, default_begin, default_end, default_block, default_begin)
+
+    # 2. Parent newChannel
+    p_begin = "    /* LUMEN-PARENT-CHANNEL-BEGIN */"
+    p_end = "    /* LUMEN-PARENT-CHANNEL-END */"
+    p_block = """    const lumenTarget =
+      uri.spec.startsWith("about:home") &&
+      !Services.prefs.getBoolPref("lumen.onboarding.completed", false)
+        ? "chrome://browser/content/lumen/onboarding/index.html"
+        : "chrome://browser/content/lumen/newtab/index.html";
+    const lumenChannel = Services.io.newChannelFromURIWithLoadInfo(
+      Services.io.newURI(lumenTarget),
+      loadInfo
+    );
+    lumenChannel.originalURI = uri;
+    return lumenChannel;"""
+    parent_anchor = "export class AboutNewTabRedirectorParent extends BaseAboutNewTabRedirector {"
+    idx = text.find(parent_anchor)
+    if idx < 0:
+        raise RuntimeError("AboutNewTabRedirectorParent not found")
+    sub_anchor = "  newChannel(uri, loadInfo) {"
+    nc_idx = text.find(sub_anchor, idx)
+    if nc_idx < 0:
+        raise RuntimeError("Parent newChannel not found")
+    if p_begin not in text:
+        insert_pos = nc_idx + len(sub_anchor)
+        text = text[:insert_pos] + f"\n{p_begin}\n{p_block}\n{p_end}" + text[insert_pos:]
+    else:
+        text = upsert_marker_block(text, p_begin, p_end, p_block, p_begin)
+
+    # 3. Child newChannel
+    c_begin = "    /* LUMEN-CHILD-CHANNEL-BEGIN */"
+    c_end = "    /* LUMEN-CHILD-CHANNEL-END */"
+    c_block = """    const lumenTarget =
+      uri.spec.startsWith("about:home") &&
+      !Services.prefs.getBoolPref("lumen.onboarding.completed", false)
+        ? "chrome://browser/content/lumen/onboarding/index.html"
+        : "chrome://browser/content/lumen/newtab/index.html";
+    const lumenChannel = Services.io.newChannelFromURIWithLoadInfo(
+      Services.io.newURI(lumenTarget),
+      loadInfo
+    );
+    lumenChannel.originalURI = uri;
+    return lumenChannel;"""
+    child_anchor = "export class AboutNewTabRedirectorChild extends BaseAboutNewTabRedirector {"
+    c_idx = text.find(child_anchor)
+    if c_idx < 0:
+        raise RuntimeError("AboutNewTabRedirectorChild not found")
+    priv_anchor = '      throw Components.Exception(\n        "newChannel can only be called from the privilegedabout content process.",\n        Cr.NS_ERROR_UNEXPECTED\n      );\n    }'
+    p_idx = text.find(priv_anchor, c_idx)
+    if p_idx < 0:
+        raise RuntimeError("Child IS_PRIVILEGED_PROCESS guard not found")
+    if c_begin not in text:
+        insert_pos = p_idx + len(priv_anchor)
+        text = text[:insert_pos] + f"\n{c_begin}\n{c_block}\n{c_end}" + text[insert_pos:]
+    else:
+        text = upsert_marker_block(text, c_begin, c_end, c_block, c_begin)
+
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_browser_js(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "browser.js"
+    text = path.read_text(encoding="utf-8")
+    if "chrome://browser/content/lumen/newtab/index.html" in text:
+        return
+    anchor = '  "chrome://browser/content/blanktab.html",'
+    if anchor not in text:
+        raise RuntimeError("gInitialPages anchor not found in browser.js")
+    insert = (
+        f"{anchor}\n"
+        '  "chrome://browser/content/lumen/newtab/index.html",\n'
+        '  "chrome://browser/content/lumen/onboarding/index.html",'
+    )
+    path.write_text(text.replace(anchor, insert, 1), encoding="utf-8")
+
+
+def patch_browser_xhtml(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "browser.xhtml"
+    text = path.read_text(encoding="utf-8")
+    begin = "  <!-- LUMEN-CSS-BEGIN -->"
+    end = "  <!-- LUMEN-CSS-END -->"
+    block = '  <link rel="stylesheet" href="chrome://browser/content/lumen/chrome/lumen-chrome.css" />'
+    anchor = '  <link rel="stylesheet" href="chrome://browser/skin/" />'
+    path.write_text(upsert_marker_block(text, begin, end, block, anchor), encoding="utf-8")
+
+
+def patch_browser_main_js(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "browser-main.js"
+    text = path.read_text(encoding="utf-8")
+    begin = "  /* LUMEN-SCRIPT-BEGIN */"
+    end = "  /* LUMEN-SCRIPT-END */"
+    block = '  Services.scriptloader.loadSubScript("chrome://browser/content/lumen/chrome/lumen-shield.js", this);'
+    anchor = '  Services.scriptloader.loadSubScript("chrome://browser/content/browser-unified-extensions.js", this);'
+    path.write_text(upsert_marker_block(text, begin, end, block, anchor), encoding="utf-8")
+
+
+def patch_navigator_toolbox(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "navigator-toolbox.inc.xhtml"
+    text = path.read_text(encoding="utf-8")
+    begin = "            <!-- LUMEN-SHIELD-BTN-BEGIN -->"
+    end = "            <!-- LUMEN-SHIELD-BTN-END -->"
+    block = """            <hbox id="lumen-shield-button"
+                  class="urlbar-page-action"
+                  role="button"
+                  tooltiptext="Lumen Shield">
+              <image id="lumen-shield-button-icon" class="urlbar-icon"/>
+              <html:span id="lumen-shield-badge" hidden="hidden">0</html:span>
+            </hbox>"""
+    anchor = '            <hbox id="star-button-box"'
+    path.write_text(upsert_marker_block(text, begin, end, block, anchor, before=True), encoding="utf-8")
+
+
+def patch_main_popupset(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "main-popupset.inc.xhtml"
+    text = path.read_text(encoding="utf-8")
+    begin = "  <!-- LUMEN-SHIELD-PANEL-BEGIN -->"
+    end = "  <!-- LUMEN-SHIELD-PANEL-END -->"
+    block = """  <panel id="lumen-shield-panel"
+         type="arrow"
+         orient="vertical"
+         role="dialog"
+         position="bottomright topright">
+    <html:div class="lumen-sp-root">
+      <html:div class="lumen-sp-head">
+        <html:div class="lumen-sp-brand">
+          <html:img src="chrome://browser/content/lumen/assets/mascot/mascot_shield.png"
+                    alt="Lumen Shield"
+                    class="lumen-sp-icon" />
+          <html:div class="lumen-sp-meta">
+            <html:div id="lumen-sp-host" class="lumen-sp-host">Lumen Browser</html:div>
+            <html:div id="lumen-sp-state" class="lumen-sp-state">Shields up for this site</html:div>
+          </html:div>
+        </html:div>
+        <html:label class="lumen-sp-switch" title="Toggle Lumen Shield for this site">
+          <html:input type="checkbox" id="lumen-sp-master" checked="checked" />
+          <html:span class="lumen-sp-slider"></html:span>
+        </html:label>
+      </html:div>
+
+      <html:div class="lumen-sp-banner">
+        <html:span id="lumen-sp-blocked" class="lumen-sp-num">0</html:span>
+        <html:span class="lumen-sp-lbl">trackers, ads, and more blocked</html:span>
+      </html:div>
+
+      <html:button type="button" id="lumen-sp-adv-toggle" class="lumen-sp-adv-toggle" aria-expanded="true">
+        <html:span>Advanced options</html:span>
+        <html:span>&#9662;</html:span>
+      </html:button>
+
+      <html:div id="lumen-sp-adv-list" class="lumen-sp-adv-list">
+        <html:div class="lumen-sp-row">
+          <html:span>Block trackers &amp; ads</html:span>
+          <html:select id="lumen-sp-trackers" class="lumen-sp-select">
+            <html:option value="strict">Strict</html:option>
+            <html:option value="standard">Standard</html:option>
+            <html:option value="custom">Allow all</html:option>
+          </html:select>
+        </html:div>
+
+        <html:label class="lumen-sp-row">
+          <html:span>Upgrade connections to HTTPS</html:span>
+          <html:span class="lumen-sp-switch small">
+            <html:input type="checkbox" id="lumen-sp-https" checked="checked" />
+            <html:span class="lumen-sp-slider"></html:span>
+          </html:span>
+        </html:label>
+
+        <html:label class="lumen-sp-row">
+          <html:span>Block fingerprinting</html:span>
+          <html:span class="lumen-sp-switch small">
+            <html:input type="checkbox" id="lumen-sp-fp" />
+            <html:span class="lumen-sp-slider"></html:span>
+          </html:span>
+        </html:label>
+      </html:div>
+
+      <html:div class="lumen-sp-actions">
+        <html:button type="button" id="lumen-sp-newtab" class="lumen-sp-btn">New Tab</html:button>
+        <html:button type="button" id="lumen-sp-settings" class="lumen-sp-btn">Global Settings</html:button>
+      </html:div>
+
+      <html:p class="lumen-sp-note">If this site seems broken, try Shields down.</html:p>
+    </html:div>
+  </panel>"""
+    anchor = "</popupset>"
+    path.write_text(upsert_marker_block(text, begin, end, block, anchor, before=True), encoding="utf-8")
+
+
+def patch_branding_prefs(engine: Path) -> None:
+    path = engine / "browser" / "branding" / "lumen" / "pref" / "firefox-branding.js"
+    if not path.is_file():
+        raise RuntimeError(f"Missing branding prefs (run apply_lumen_branding.py first): {path}")
+    text = path.read_text(encoding="utf-8")
+    begin = "// --- LUMEN-PREFS-BEGIN ---"
+    end = "// --- LUMEN-PREFS-END ---"
+    block = """pref("datareporting.policy.firstRunURL", "");
+pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+pref("browser.startup.homepage.abouthome_cache.enabled", false);
+pref("browser.toolbars.bookmarks.visibility", "never");
+pref("sidebar.revamp", true);
+pref("sidebar.verticalTabs", true);
+pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
+pref("sidebar.main.tools", "bookmarks,history");
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.startup.homepage_override.mstone", "ignore");
+pref("lumen.onboarding.completed", false);
+pref("lumen.ui.storage", "{}");
+pref("toolkit.telemetry.enabled", false);
+pref("toolkit.telemetry.unified", false);
+pref("toolkit.telemetry.archive.enabled", false);
+pref("toolkit.telemetry.newProfilePing.enabled", false);
+pref("toolkit.telemetry.shutdownPingSender.enabled", false);
+pref("toolkit.telemetry.updatePing.enabled", false);
+pref("toolkit.telemetry.bhrPing.enabled", false);
+pref("toolkit.telemetry.firstShutdownPing.enabled", false);
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("app.normandy.enabled", false);
+pref("app.shield.optoutstudies.enabled", false);
+pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
+pref("breakpad.reportURL", "");
+pref("extensions.pocket.enabled", false);
+pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+pref("browser.newtabpage.activity-stream.showSponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+pref("browser.topsites.contile.enabled", false);
+pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+pref("privacy.userContext.enabled", true);
+pref("privacy.userContext.ui.enabled", true);
+pref("browser.profiles.enabled", true);
+pref("browser.contentblocking.category", "strict");
+pref("privacy.donottrackheader.enabled", true);
+pref("dom.security.https_only_mode", true);"""
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
+    full_block = f"{begin}\n{block}\n{end}"
+    if pattern.search(text):
+        text = pattern.sub(lambda _: full_block, text, count=1)
+    else:
+        text = text.rstrip() + "\n\n" + full_block + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--engine", default="engine/firefox")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parent.parent
+    engine = (root / args.engine).resolve()
+    if not (engine / "browser" / "base").is_dir():
+        print(f"error: Firefox checkout not found at {engine}", file=sys.stderr)
+        return 1
+
+    rel_files = copy_lumen_tree(root, engine)
+    patch_actors_mozbuild(engine)
+    patch_base_jar(engine, rel_files)
+    patch_newtab_redirector(engine)
+    patch_browser_js(engine)
+    patch_browser_xhtml(engine)
+    patch_browser_main_js(engine)
+    patch_navigator_toolbox(engine)
+    patch_main_popupset(engine)
+    patch_branding_prefs(engine)
+
+    print(f"Lumen native patches applied ({len(rel_files)} chrome/UI files packaged)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

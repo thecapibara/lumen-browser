@@ -9,7 +9,10 @@
     (() => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const saved = JSON.parse(localStorage.getItem("lumen.newtab.prefs.v1") || "null") || {};
+        const rawStore = window.LumenNative ? JSON.parse(window.LumenNative.getStorageJson() || "{}") : null;
+        const saved = rawStore
+          ? JSON.parse(rawStore["lumen.newtab.prefs.v1"] || "null") || {}
+          : JSON.parse(localStorage.getItem("lumen.newtab.prefs.v1") || "null") || {};
         const t = params.get("theme") || saved.theme || "dark";
         const a = params.get("accent") || saved.accent || "amber";
         document.documentElement.setAttribute("data-theme", t);

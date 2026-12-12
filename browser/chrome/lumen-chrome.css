@@ -1,0 +1,331 @@
+/* Lumen Browser — Native Chrome Theme & #urlbar Shield UI */
+
+:root {
+  --lumen-bg: #0E0F12;
+  --lumen-surface: #16181D;
+  --lumen-surface-hover: #1F222A;
+  --lumen-border: rgba(255, 255, 255, 0.08);
+  --lumen-text: #F3F1EC;
+  --lumen-text-muted: #8E93A0;
+  --lumen-accent: #F5A623;
+  --lumen-accent-glow: rgba(245, 166, 35, 0.18);
+  --lumen-radius: 10px;
+
+  --lwt-accent-color: var(--lumen-bg) !important;
+  --toolbar-bgcolor: var(--lumen-bg) !important;
+  --sidebar-background-color: var(--lumen-bg) !important;
+  --toolbox-non-lwt-bgcolor: var(--lumen-bg) !important;
+  --tab-selected-bgcolor: var(--lumen-surface) !important;
+  --urlbar-box-bgcolor: var(--lumen-surface) !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --lumen-bg: #F7F5F0;
+    --lumen-surface: #FFFFFF;
+    --lumen-surface-hover: #ECE8DF;
+    --lumen-border: rgba(18, 19, 24, 0.10);
+    --lumen-text: #16171B;
+    --lumen-text-muted: #606470;
+    --lumen-accent: #C97A0A;
+    --lumen-accent-glow: rgba(201, 122, 10, 0.14);
+  }
+}
+
+#navigator-toolbox,
+#sidebar-main,
+sidebar-main,
+#sidebar-box,
+#tabbrowser-tabs,
+.tools-and-extensions,
+.bottom-actions {
+  background-color: var(--lumen-bg) !important;
+  color: var(--lumen-text) !important;
+  border-color: var(--lumen-border) !important;
+}
+
+#urlbar-background {
+  background-color: var(--lumen-surface) !important;
+  border: 1px solid var(--lumen-border) !important;
+  border-radius: var(--lumen-radius) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--lumen-accent) !important;
+  box-shadow: 0 0 0 2px var(--lumen-accent-glow) !important;
+}
+
+.tabbrowser-tab .tab-background {
+  border-radius: 8px !important;
+  margin-block: 2px !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-background {
+  background-color: var(--lumen-surface) !important;
+  outline: 1px solid var(--lumen-border) !important;
+}
+
+.tabbrowser-tab:hover:not([selected="true"]) .tab-background {
+  background-color: var(--lumen-surface-hover) !important;
+}
+
+.pinned-tabs-callout,
+#sidebar-main [class*="callout"] {
+  display: none !important;
+}
+
+/* Native Lumen Shield button inside #page-action-buttons */
+#lumen-shield-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 5px;
+  border-radius: 6px;
+}
+
+#lumen-shield-button-icon {
+  list-style-image: url("chrome://browser/content/lumen/chrome/lumen-shield-icon.svg");
+  width: 16px;
+  height: 16px;
+}
+
+#lumen-shield-button[shields-down="true"] #lumen-shield-button-icon {
+  list-style-image: url("chrome://browser/content/lumen/chrome/lumen-shield-off.svg");
+}
+
+#lumen-shield-badge {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--lumen-accent);
+  color: #14161B;
+}
+
+#lumen-shield-badge[hidden] {
+  display: none;
+}
+
+/* Native Brave-style Lumen Shield Panel */
+#lumen-shield-panel {
+  --panel-background: #14161B;
+  --panel-color: #F3F1EC;
+  --panel-border-color: rgba(255, 255, 255, 0.12);
+  --panel-padding: 0;
+  --lumen-sp-card: rgba(255, 255, 255, 0.045);
+  --lumen-sp-border: rgba(255, 255, 255, 0.09);
+  --lumen-sp-muted: #989EA9;
+  --lumen-sp-btn-bg: rgba(255, 255, 255, 0.06);
+  --lumen-sp-btn-hover: rgba(255, 255, 255, 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  #lumen-shield-panel {
+    --panel-background: #FFFFFF;
+    --panel-color: #16171B;
+    --panel-border-color: rgba(18, 19, 24, 0.14);
+    --lumen-sp-card: rgba(18, 19, 24, 0.04);
+    --lumen-sp-border: rgba(18, 19, 24, 0.10);
+    --lumen-sp-muted: #606470;
+    --lumen-sp-btn-bg: rgba(18, 19, 24, 0.05);
+    --lumen-sp-btn-hover: rgba(18, 19, 24, 0.10);
+  }
+}
+
+.lumen-sp-root {
+  width: 320px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: var(--panel-color);
+  font-size: 13px;
+}
+
+.lumen-sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lumen-sp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lumen-sp-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.lumen-sp-meta {
+  min-width: 0;
+}
+
+.lumen-sp-host {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumen-sp-state {
+  font-size: 12px;
+  color: var(--lumen-sp-muted);
+}
+
+.lumen-sp-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--lumen-sp-card);
+  border: 1px solid var(--lumen-sp-border);
+}
+
+.lumen-sp-num {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--lumen-accent);
+}
+
+.lumen-sp-lbl {
+  font-size: 12px;
+  color: var(--lumen-sp-muted);
+}
+
+.lumen-sp-adv-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  color: var(--lumen-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumen-sp-adv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lumen-sp-adv-list[hidden] {
+  display: none;
+}
+
+.lumen-sp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--lumen-sp-card);
+  border: 1px solid var(--lumen-sp-border);
+  font-size: 12px;
+}
+
+.lumen-sp-select {
+  background: var(--panel-background);
+  color: var(--panel-color);
+  border: 1px solid var(--lumen-sp-border);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.lumen-sp-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.lumen-sp-switch.small {
+  width: 34px;
+  height: 18px;
+}
+
+.lumen-sp-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.lumen-sp-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(142, 147, 160, 0.35);
+  transition: background-color 140ms ease;
+}
+
+.lumen-sp-slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  transition: transform 140ms ease;
+}
+
+.lumen-sp-switch.small .lumen-sp-slider::before {
+  width: 12px;
+  height: 12px;
+}
+
+.lumen-sp-switch input:checked + .lumen-sp-slider {
+  background: var(--lumen-accent);
+}
+
+.lumen-sp-switch input:checked + .lumen-sp-slider::before {
+  transform: translateX(16px);
+  background: #14161B;
+}
+
+.lumen-sp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lumen-sp-btn {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--lumen-sp-border);
+  background: var(--lumen-sp-btn-bg);
+  color: var(--panel-color);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumen-sp-btn:hover {
+  background: var(--lumen-sp-btn-hover);
+}
+
+.lumen-sp-note {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--lumen-sp-muted);
+}

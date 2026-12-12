@@ -1,0 +1,68 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+const STORAGE_PREF = "lumen.ui.storage";
+
+export class LumenBridgeChild extends JSWindowActorChild {
+  handleEvent(event) {
+    if (event.type !== "DOMDocElementInserted") {
+      return;
+    }
+    const win = this.contentWindow;
+    if (!win || win !== win.top) {
+      return;
+    }
+
+    const target = win.wrappedJSObject || win;
+    const api = Cu.cloneInto({}, target);
+
+    Cu.exportFunction(
+      () => Services.prefs.getStringPref(STORAGE_PREF, "{}"),
+      api,
+      { defineAs: "getStorageJson" }
+    );
+
+    Cu.exportFunction(
+      (key, value) => {
+        this.sendAsyncMessage("LumenBridge:SetStorage", {
+          key: String(key),
+          value: value === null || value === undefined ? null : String(value),
+        });
+      },
+      api,
+      { defineAs: "setStorageItem" }
+    );
+
+    Cu.exportFunction(
+      (opts) => {
+        const safe = {};
+        if (opts && typeof opts === "object") {
+          if (typeof opts.layout === "string") safe.layout = opts.layout;
+          if (typeof opts.theme === "string") safe.theme = opts.theme;
+          if (typeof opts.shield === "string") safe.shield = opts.shield;
+          if (typeof opts.firefly === "string") safe.firefly = opts.firefly;
+          if (typeof opts.onboardingCompleted === "boolean") {
+            safe.onboardingCompleted = opts.onboardingCompleted;
+          }
+        }
+        this.sendAsyncMessage("LumenBridge:ApplySettings", safe);
+      },
+      api,
+      { defineAs: "applyBrowserSettings" }
+    );
+
+    Cu.exportFunction(
+      (url, where) => {
+        this.sendAsyncMessage("LumenBridge:OpenUrl", {
+          url: String(url),
+          where: where ? String(where) : "current",
+        });
+      },
+      api,
+      { defineAs: "openUrl" }
+    );
+
+    target.LumenNative = api;
+  }
+}

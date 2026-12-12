@@ -5,6 +5,35 @@
   const CUSTOM_WP_KEY = "lumen.newtab.customWallpaper";
   const ONBOARDING_KEY = "lumen.onboarding.config.v1";
 
+  let nativeStoreCache = null;
+  function getNativeStore() {
+    if (!window.LumenNative) return null;
+    if (!nativeStoreCache) {
+      try {
+        nativeStoreCache = JSON.parse(window.LumenNative.getStorageJson() || "{}") || {};
+      } catch (_) {
+        nativeStoreCache = {};
+      }
+    }
+    return nativeStoreCache;
+  }
+
+  function lumenGet(key) {
+    const store = getNativeStore();
+    if (store) return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    return localStorage.getItem(key);
+  }
+
+  function lumenSet(key, val) {
+    const store = getNativeStore();
+    if (store && window.LumenNative) {
+      store[key] = String(val);
+      window.LumenNative.setStorageItem(key, String(val));
+      return;
+    }
+    localStorage.setItem(key, String(val));
+  }
+
   const ENGINES = {
     ddg: {
       name: "DuckDuckGo",
@@ -41,7 +70,7 @@
   let initialTheme = "dark";
   let initialMascot = true;
   try {
-    const ob = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || "null");
+    const ob = JSON.parse(lumenGet(ONBOARDING_KEY) || "null");
     if (ob) {
       if (ob.theme === "light") initialTheme = "light";
       else if (ob.theme === "system") {
@@ -70,7 +99,7 @@
   };
 
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+    const saved = JSON.parse(lumenGet(PREFS_KEY) || "null");
     if (saved && typeof saved === "object") Object.assign(prefs, saved);
     const params = new URLSearchParams(window.location.search);
     if (params.get("theme") === "dark" || params.get("theme") === "light") {
@@ -83,7 +112,7 @@
 
   let shortcuts = DEFAULT_SHORTCUTS.slice();
   try {
-    const savedSc = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "null");
+    const savedSc = JSON.parse(lumenGet(SHORTCUTS_KEY) || "null");
     if (Array.isArray(savedSc)) shortcuts = savedSc;
   } catch (_) {}
 
@@ -127,13 +156,14 @@
 
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      lumenSet(PREFS_KEY, JSON.stringify(prefs));
+      window.LumenNative?.applyBrowserSettings({ theme: prefs.theme });
     } catch (_) {}
   }
 
   function saveShortcuts() {
     try {
-      localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
+      lumenSet(SHORTCUTS_KEY, JSON.stringify(shortcuts));
     } catch (_) {}
   }
 
@@ -143,7 +173,7 @@
 
     if (prefs.wallpaperMode === "custom") {
       try {
-        const customData = localStorage.getItem(CUSTOM_WP_KEY);
+        const customData = lumenGet(CUSTOM_WP_KEY);
         if (customData) {
           bgImage.classList.remove("is-loaded");
           bgImage.onload = () => bgImage.classList.add("is-loaded");
@@ -167,7 +197,7 @@
     if (!chosen) {
       let lastId = null;
       try {
-        lastId = localStorage.getItem(LAST_WP_KEY);
+        lastId = lumenGet(LAST_WP_KEY);
       } catch (_) {}
       const candidates = forceDifferent && pool.length > 1 ? pool.filter((w) => w.id !== lastId) : pool;
       chosen = candidates[Math.floor(Math.random() * candidates.length)];
@@ -175,7 +205,7 @@
 
     if (!chosen) return;
     try {
-      localStorage.setItem(LAST_WP_KEY, chosen.id);
+      lumenSet(LAST_WP_KEY, chosen.id);
     } catch (_) {}
 
     bgLayer.style.backgroundColor = chosen.dominant_color || "";
@@ -525,7 +555,7 @@
           canvas.height = Math.round(img.height * scale);
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           try {
-            localStorage.setItem(CUSTOM_WP_KEY, canvas.toDataURL("image/jpeg", 0.85));
+            lumenSet(CUSTOM_WP_KEY, canvas.toDataURL("image/jpeg", 0.85));
             prefs.bgMode = "wallpaper";
             prefs.wallpaperMode = "custom";
             savePrefs();
