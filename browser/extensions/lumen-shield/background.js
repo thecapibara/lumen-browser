@@ -87,14 +87,18 @@ browser.storage.local.get(["siteConfigs", "totalBlocked"]).then((data) => {
 browser.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     const onboardingUrl = browser.runtime.getURL("onboarding/index.html");
-    browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-      const tab = tabs[0];
-      if (tab && (!tab.url || tab.url.startsWith("about:"))) {
-        browser.tabs.update(tab.id, { url: onboardingUrl });
-      } else {
-        browser.tabs.create({ url: onboardingUrl });
-      }
-    });
+    setTimeout(async () => {
+      try {
+        const existing = await browser.tabs.query({ currentWindow: true });
+        await browser.tabs.create({ url: onboardingUrl, active: true });
+        const staleIds = existing
+          .filter((t) => !t.url || t.url === "about:home" || t.url === "about:newtab" || t.url === "about:blank")
+          .map((t) => t.id);
+        if (staleIds.length) {
+          await browser.tabs.remove(staleIds);
+        }
+      } catch (_) {}
+    }, 350);
   }
 });
 

@@ -72,3 +72,9 @@ sidebar-main,
 .tabbrowser-tab:hover:not([selected="true"]) .tab-background {
   background-color: var(--lumen-surface-hover) !important;
 }
+
+/* Hide Firefox sidebar promo callouts */
+.pinned-tabs-callout,
+#sidebar-main [class*="callout"] {
+  display: none !important;
+}
