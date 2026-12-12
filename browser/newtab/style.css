@@ -580,10 +580,15 @@ html[data-theme="light"] .clock-wrap.no-card .clock-date {
   gap: 20px;
 }
 
-.drawer-section {
+.drawer-section,
+#wallpaperControls,
+#clockControls {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.drawer-section {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 }
