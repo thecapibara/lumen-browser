@@ -153,6 +153,10 @@ class LumenAdblockerImpl {
   #incrementCount(browserId) {
     if (!browserId) return;
     this.#tabCounts.set(browserId, (this.#tabCounts.get(browserId) || 0) + 1);
+    try {
+      const total = Services.prefs.getIntPref("lumen.shield.totalBlocked", 0) + 1;
+      Services.prefs.setIntPref("lumen.shield.totalBlocked", total);
+    } catch (_) {}
     Services.obs.notifyObservers(null, "lumen-shield-blocked", String(browserId));
   }
 

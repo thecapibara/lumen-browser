@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-UI_SUBDIRS = ("newtab", "onboarding", "settings", "offline", "private")
+UI_SUBDIRS = ("newtab", "onboarding", "offline", "private")
 ASSET_SUBDIRS = ("assets", "chrome")
 
 
@@ -394,6 +394,7 @@ pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 pref("browser.preferences.experimental.hidden", true);
 pref("browser.preferences.moreFromMozilla", false);
 pref("lumen.shield.adblock.enabled", true);
+pref("lumen.shield.totalBlocked", 0);
 pref("lumen.shield.blockScriptsHosts", "[]");
 pref("lumen.shield.forgetHosts", "[]");"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)

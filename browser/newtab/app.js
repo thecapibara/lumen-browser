@@ -627,7 +627,7 @@
 
   // Quiet mascot night, live extension/companion stats & click reaction
   function renderLiveStats(blockedCount) {
-    if (typeof blockedCount !== "number" || blockedCount <= 0) return;
+    if (typeof blockedCount !== "number" || blockedCount < 0) return;
     if (statBlockedEl) statBlockedEl.textContent = blockedCount.toLocaleString();
     const kb = blockedCount * 48;
     if (statBandwidthEl) {
@@ -646,6 +646,13 @@
   }
 
   async function syncCompanionStats() {
+    if (window.LumenNative && typeof window.LumenNative.getTotalBlocked === "function") {
+      try {
+        renderLiveStats(Number(window.LumenNative.getTotalBlocked()) || 0);
+        return;
+      } catch (_) {}
+    }
+
     if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
       try {
         const stored = await browser.storage.local.get(["totalBlocked"]);

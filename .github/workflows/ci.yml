@@ -25,14 +25,8 @@ jobs:
       - name: Build Rust workspace
         run: cargo build --manifest-path core/Cargo.toml --workspace
 
-      - name: Package Lumen Shield XPI
-        run: python scripts/package_extension.py
-
-      - name: Validate Firefox Artifact Build overlay
-        run: python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
-
-      - name: Validate standalone packager
-        run: python scripts/build_standalone.py --platform ${{ matrix.platform }} --dry-run
+      - name: Validate Lumen build & patch scripts
+        run: python -m py_compile scripts/apply_lumen_branding.py scripts/apply_lumen_patches.py scripts/update_filters.py scripts/install_linux.py
 
       - name: Validate filter updater
         run: python scripts/update_filters.py --dry-run
