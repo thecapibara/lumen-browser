@@ -65,6 +65,10 @@ python3 scripts/apply_lumen_patches.py
 cd engine/firefox && ./mach build && ./mach package
 ```
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the full plan for **`v0.5.0-beta`** and **`v1.0.0`**.
+
 ## License
 
 Lumen Browser source code is licensed under the **Mozilla Public License 2.0** ([LICENSE](LICENSE)), matching Mozilla Firefox / Gecko and `adblock-rust`. Lumen branding and mascot artwork are reserved to the author.

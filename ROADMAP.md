@@ -1,0 +1,35 @@
+# Lumen Browser Roadmap
+
+## `v0.4.0-beta` (Current)
+
+- [x] Native Mozilla/Gecko Artifact Build (`apply_lumen_branding.py` + `apply_lumen_patches.py`)
+- [x] Lumen branding, 360°-rim icon, honest `About Lumen`, and 21 Firefly illustrations replacing Mozilla fox SVGs
+- [x] Interactive First-Run Onboarding (`about:home`) with live layout, theme, and Shield wiring
+- [x] Scenic `about:newtab` (40 Dark/Light wallpapers, Customize Drawer, `Ctrl+K` Command Palette, live blocked-tracker stats)
+- [x] Native `#urlbar` Lumen Shield panel (HTTPS-Only, Block scripts, Block fingerprinting, Cookies, Forget-on-close) + silent `uBlock Origin` engine
+- [x] Offline **Firefly Night Flight** mini-game on `about:neterror`
+- [x] Rust core workspace (`lumen-core`, `lumen-shield`, `lumen-companion`, `lumen-cli`) with 14 passing tests
+- [x] Native Linux (`.AppImage`, `.deb`, `.rpm`, `.tar.xz`) and Windows (`Lumen-Setup.exe`, `.zip`) installers
+
+---
+
+## `v0.5.0-beta` (Next Milestone)
+
+Everything planned for the `v0.5.0-beta` release:
+
+- [ ] **Workspaces in Sidebar**: Quick workspace switcher (`Personal`, `Work`, `Dev`, `Shopping`) in the sidebar footer with isolated Gecko Container cookies and per-workspace tab groups.
+- [ ] **Compact Mode**: Auto-hide the sidebar and top toolbar via keyboard shortcut, revealing smoothly on hover for distraction-free browsing.
+- [ ] **Split View**: Side-by-side two-tab viewing exposed in the tab context menu and `Ctrl+K` Command Palette.
+- [ ] **Focus / Quiet Mode**: One-click (or `Ctrl+K`) deep-work mode with a focus timer and temporary blocking of distracting sites via native `LumenAdblocker`.
+- [ ] **Local Firefly AI (Ollama) Sidebar**: Optional 100% local AI side panel wired to `core/lumen-companion` (summarize page, explain selection, translate — zero cloud, completely off unless enabled).
+- [ ] **Auto Dusk / Dawn Themes**: Time-of-day automatic switching between Light mode + morning wallpapers and Dark mode + night wallpapers + sleeping Firefly.
+- [ ] **Settings Export / Import**: Single JSON backup & restore for New Tab preferences, pinned shortcuts, Shield rules, and Workspaces.
+- [ ] **GitHub Release Update Checker**: Quiet daily check against GitHub Releases (zero telemetry) with a subtle in-browser update notice.
+
+---
+
+## `v1.0.0` (Stable)
+
+- [ ] Real-hardware QA across Windows 10/11 and major Linux distributions (Fedora, Ubuntu, Arch)
+- [ ] Seamless in-app / package-manager update flow
+- [ ] Signed installers and checksums for all release artifacts
