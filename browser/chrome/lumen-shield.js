@@ -12,13 +12,11 @@
         esModuleURI: "resource:///actors/LumenBridgeChild.sys.mjs",
         events: {
           DOMDocElementInserted: {},
-          DOMContentLoaded: {},
         },
       },
       matches: [
         "about:newtab*",
         "about:home*",
-        "about:neterror*",
         "chrome://browser/content/lumen/*",
       ],
     });

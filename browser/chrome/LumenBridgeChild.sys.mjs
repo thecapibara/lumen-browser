@@ -5,67 +5,12 @@
 const STORAGE_PREF = "lumen.ui.storage";
 
 export class LumenBridgeChild extends JSWindowActorChild {
-  #setupNetErrorGame() {
-    const doc = this.document;
-    const win = this.contentWindow;
-    if (!doc || !win) return;
-    const uri = doc.documentURI || "";
-    if (!uri.startsWith("about:neterror")) return;
-    if (!/[?&]e=(?:netOffline|dnsNotFound|connectionFailure|netTimeout)\b/.test(uri)) return;
-    if (doc.getElementById("lumen-offline-game-btn")) return;
-
-    const btn = doc.createElement("button");
-    btn.id = "lumen-offline-game-btn";
-    btn.type = "button";
-    btn.textContent = "Play Firefly Night Flight (Space)";
-    btn.style.cssText = [
-      "margin-top: 12px",
-      "margin-inline-start: 8px",
-      "padding: 8px 16px",
-      "border-radius: 999px",
-      "border: none",
-      "background: #F5A623",
-      "color: #14161B",
-      "font-weight: 700",
-      "font-size: 13px",
-      "cursor: pointer",
-    ].join("; ");
-
-    const launchGame = () => {
-      this.sendAsyncMessage("LumenBridge:OpenUrl", {
-        url: "chrome://browser/content/lumen/offline/index.html",
-        where: "current",
-      });
-    };
-
-    btn.addEventListener("click", launchGame);
-    win.addEventListener("keydown", (e) => {
-      if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(doc.activeElement?.tagName || "")) {
-        e.preventDefault();
-        launchGame();
-      }
-    });
-
-    const container =
-      doc.getElementById("errorPageButtonsContainer") ||
-      doc.querySelector(".button-container") ||
-      doc.body;
-    if (container) container.appendChild(btn);
-  }
-
   handleEvent(event) {
-    if (event.type === "DOMContentLoaded") {
-      this.#setupNetErrorGame();
-      return;
-    }
     if (event.type !== "DOMDocElementInserted") {
       return;
     }
     const win = this.contentWindow;
     if (!win || win !== win.top) {
-      return;
-    }
-    if ((this.document?.documentURI || "").startsWith("about:neterror")) {
       return;
     }
 
