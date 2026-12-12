@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Tab</title>
+  <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-layer" id="bgLayer" aria-hidden="true">
+    <img id="bgImage" class="bg-image" alt="" draggable="false" />
+    <div class="bg-scrim"></div>
+  </div>
+
+  <div class="newtab-shell">
+    <!-- Top Bar: Shortcuts + Customize -->
+    <header class="top-bar">
+      <div class="top-spacer"></div>
+
+      <section class="shortcuts-wrap" id="shortcutsWrap" aria-label="Pinned shortcuts">
+        <div class="shortcuts-grid" id="shortcutsGrid"></div>
+      </section>
+
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="customizeBtn" title="Customize New Tab" aria-expanded="false" aria-controls="customizePanel">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center: Clock & Search -->
+    <main class="center-stage">
+      <div class="clock" id="clockEl" aria-live="off">19:15</div>
+
+      <form class="search-pill" id="searchForm" autocomplete="off">
+        <button type="button" class="engine-btn" id="engineBtn" title="Switch search engine">
+          <img src="../assets/lumen-icon.png" alt="" class="engine-icon" />
+          <span id="engineLabel">DuckDuckGo</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search the web or type a URL..."
+          aria-label="Search the web or type a URL"
+        />
+
+        <button type="submit" class="search-submit" title="Search" aria-label="Search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <div class="engine-menu" id="engineMenu" hidden></div>
+      </form>
+    </main>
+
+    <!-- Bottom Bar: Shield Stats + Quiet Firefly -->
+    <footer class="bottom-bar">
+      <div class="bottom-left">
+        <div class="stats-pill" id="statsCard">
+          <div class="stat">
+            <span class="stat-val" id="statBlocked">1,284</span>
+            <span class="stat-lbl">Trackers blocked</span>
+          </div>
+          <div class="stat-sep"></div>
+          <div class="stat">
+            <span class="stat-val" id="statBandwidth">142 MB</span>
+            <span class="stat-lbl">Bandwidth saved</span>
+          </div>
+          <div class="stat-sep"></div>
+          <div class="stat">
+            <span class="stat-val" id="statTime">1.4 hrs</span>
+            <span class="stat-lbl">Time saved</span>
+          </div>
+        </div>
+
+        <button type="button" class="icon-btn subtle" id="nextWallpaperBtn" title="Next wallpaper">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="bottom-right" id="mascotWrap">
+        <firefly-mascot
+          id="newtabMascot"
+          emotion="happy"
+          buzz="calm"
+          transition="spring"
+          size="84"
+          base-path="../assets/mascot/layers"
+        ></firefly-mascot>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Customize Popover -->
+  <aside class="customize-panel" id="customizePanel" hidden aria-label="Customize New Tab">
+    <div class="panel-head">
+      <span>Customize</span>
+      <button type="button" class="panel-close" id="closePanelBtn" aria-label="Close">×</button>
+    </div>
+
+    <div class="panel-row">
+      <span class="panel-label">Theme</span>
+      <div class="segmented" role="group" aria-label="Theme">
+        <button type="button" class="seg" data-theme-pick="dark">Dark</button>
+        <button type="button" class="seg" data-theme-pick="light">Light</button>
+      </div>
+    </div>
+
+    <div class="panel-row">
+      <span class="panel-label">Background</span>
+      <div class="segmented" role="group" aria-label="Background">
+        <button type="button" class="seg" data-bg-pick="wallpaper">Scenic</button>
+        <button type="button" class="seg" data-bg-pick="solid">Solid</button>
+      </div>
+    </div>
+
+    <label class="panel-toggle">
+      <span>Pinned shortcuts</span>
+      <input type="checkbox" id="toggleShortcuts" checked />
+    </label>
+
+    <label class="panel-toggle">
+      <span>Clock</span>
+      <input type="checkbox" id="toggleClock" checked />
+    </label>
+
+    <label class="panel-toggle">
+      <span>Lumen Shield stats</span>
+      <input type="checkbox" id="toggleStats" checked />
+    </label>
+
+    <label class="panel-toggle">
+      <span>Firefly companion</span>
+      <input type="checkbox" id="toggleMascot" checked />
+    </label>
+
+    <div class="panel-footer">
+      <button type="button" class="panel-btn" id="panelNextWallpaper">Next Wallpaper</button>
+      <a href="../onboarding/index.html" class="panel-link">Welcome Setup</a>
+    </div>
+  </aside>
+
+  <!-- Add Shortcut Modal -->
+  <div class="modal-backdrop" id="shortcutModal" hidden>
+    <form class="modal-card" id="shortcutForm">
+      <h3>Add Shortcut</h3>
+      <label class="field">
+        <span>Name</span>
+        <input type="text" id="scName" placeholder="e.g. GitHub" required />
+      </label>
+      <label class="field">
+        <span>URL</span>
+        <input type="text" id="scUrl" placeholder="https://github.com" required />
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="scCancel">Cancel</button>
+        <button type="submit" class="btn-primary">Add</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="../assets/mascot/firefly-mascot.js"></script>
+  <script src="wallpapers-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -95,7 +95,7 @@ fn print_help() {
          COMMANDS:\n  \
            init-profile   Provision .lumen-dev-profile/ with Lumen prefs and theme\n  \
            apply          Update .lumen-dev-profile/ with the selected options\n  \
-           launch         Provision (if needed) and launch Lumen on the onboarding page\n  \
+           launch         Provision (if needed) and launch Lumen (--newtab for New Tab page)\n  \
            help           Show this help message\n\n\
          OPTIONS:\n  \
            --layout <vertical|horizontal>   Tab layout (default: vertical)\n  \
@@ -119,7 +119,16 @@ fn run() -> Result<(), String> {
 
     let repo_root = find_repo_root()?;
     let profile_dir = repo_root.join(".lumen-dev-profile");
-    let config = parse_config_args(&args[1..])?;
+    let mut launch_newtab = false;
+    let mut filtered_args: Vec<String> = Vec::new();
+    for arg in &args[1..] {
+        if arg == "--newtab" {
+            launch_newtab = true;
+        } else {
+            filtered_args.push(arg.clone());
+        }
+    }
+    let config = parse_config_args(&filtered_args)?;
 
     match cmd {
         "init-profile" | "apply" => {
@@ -135,20 +144,25 @@ fn run() -> Result<(), String> {
             );
         }
         "launch" => {
-            if !profile_dir.join("user.js").is_file() || args.len() > 1 {
+            if !profile_dir.join("user.js").is_file() || args.iter().any(|a| a.starts_with("--") && a != "--newtab") {
                 provision_profile(&repo_root, &profile_dir, &config)
                     .map_err(|e| format!("failed to provision profile: {e}"))?;
             }
             let firefox = find_firefox_binary()
                 .ok_or_else(|| "could not find Firefox executable".to_string())?;
-            let onboarding_url = file_url(&repo_root.join("browser/onboarding/index.html"));
+            let rel_page = if launch_newtab {
+                "browser/newtab/index.html"
+            } else {
+                "browser/onboarding/index.html"
+            };
+            let start_url = file_url(&repo_root.join(rel_page));
 
-            println!("Launching Lumen dev profile: {onboarding_url}");
+            println!("Launching Lumen dev profile: {start_url}");
             Command::new(&firefox)
                 .arg("--no-remote")
                 .arg("--profile")
                 .arg(&profile_dir)
-                .arg(&onboarding_url)
+                .arg(&start_url)
                 .spawn()
                 .map_err(|e| format!("failed to launch {}: {e}", firefox.display()))?;
         }
