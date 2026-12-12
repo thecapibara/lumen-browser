@@ -9,7 +9,7 @@
     bgMode: "wallpaper",
     engine: "ddg",
     clockStyle: "bold",
-    clockCard: true,
+    clockCard: false,
     blurWallpaper: false,
     showShortcuts: true,
     showClock: true,

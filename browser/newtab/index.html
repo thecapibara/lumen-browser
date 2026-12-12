@@ -142,7 +142,7 @@
 
     <label class="panel-toggle">
       <span>Clock backdrop</span>
-      <input type="checkbox" id="toggleClockCard" checked />
+      <input type="checkbox" id="toggleClockCard" />
     </label>
 
     <label class="panel-toggle">
@@ -174,38 +174,6 @@
       <button type="button" class="panel-btn" id="panelNextWallpaper">Next Wallpaper</button>
       <a href="../settings/index.html" class="panel-link">Lumen Settings</a>
     </div>
-  </aside>
-
-  <!-- Quiet Firefly Popover (opened on mascot click) -->
-  <aside class="firefly-panel" id="fireflyPanel" hidden aria-label="Firefly Companion">
-    <div class="panel-head">
-      <div class="ff-title-row">
-        <span>Firefly</span>
-        <span class="ff-status" id="ffStatus">Local</span>
-      </div>
-      <button type="button" class="panel-close" id="closeFireflyBtn" aria-label="Close">×</button>
-    </div>
-
-    <div class="ff-reply" id="ffReply">
-      Quiet mode active. Ask for Shield stats, quick math, or jump to an action.
-    </div>
-
-    <div class="ff-chips">
-      <button type="button" class="ff-chip" data-ff-cmd="shield">Shield stats</button>
-      <button type="button" class="ff-chip" data-ff-cmd="wallpaper">Next wallpaper</button>
-      <button type="button" class="ff-chip" data-ff-cmd="game">Offline game</button>
-    </div>
-
-    <form class="ff-form" id="ffForm">
-      <input
-        type="text"
-        id="ffInput"
-        class="ff-input"
-        placeholder="Ask Firefly or calculate (e.g. 24 * 7)..."
-        autocomplete="off"
-      />
-      <button type="submit" class="btn-primary ff-send">Ask</button>
-    </form>
   </aside>
 
   <!-- Command Palette (Ctrl+K) -->

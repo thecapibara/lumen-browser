@@ -55,7 +55,7 @@
     bgMode: "wallpaper", // wallpaper | solid
     engine: "ddg",
     clockStyle: "bold", // bold | light | mono
-    clockCard: true,
+    clockCard: false,
     blurWallpaper: false,
     showShortcuts: true,
     showClock: true,
@@ -103,17 +103,10 @@
   const cmdPalette = document.getElementById("cmdPalette");
   const cmdInput = document.getElementById("cmdInput");
   const cmdList = document.getElementById("cmdList");
-  const fireflyPanel = document.getElementById("fireflyPanel");
-  const closeFireflyBtn = document.getElementById("closeFireflyBtn");
-  const ffStatus = document.getElementById("ffStatus");
-  const ffReply = document.getElementById("ffReply");
-  const ffForm = document.getElementById("ffForm");
-  const ffInput = document.getElementById("ffInput");
   const statBlockedEl = document.getElementById("statBlocked");
   const statBandwidthEl = document.getElementById("statBandwidth");
   const statTimeEl = document.getElementById("statTime");
   const COMPANION_URL = "http://127.0.0.1:47821";
-  let companionOnline = false;
 
   function savePrefs() {
     try {
@@ -434,7 +427,7 @@
     });
   }
 
-  // Quiet mascot night, live companion bridge & popover behavior
+  // Quiet mascot night, live companion stats & click reaction
   async function syncCompanionStats() {
     try {
       const res = await fetch(`${COMPANION_URL}/api/shield/stats`, {
@@ -442,73 +435,12 @@
       });
       if (!res.ok) return;
       const data = await res.json();
-      companionOnline = true;
-      if (ffStatus) {
-        ffStatus.textContent = "Companion";
-        ffStatus.classList.add("is-connected");
-      }
       if (typeof data.trackers_blocked === "number" && data.trackers_blocked > 0) {
         if (statBlockedEl) statBlockedEl.textContent = data.trackers_blocked.toLocaleString();
         if (statBandwidthEl) statBandwidthEl.textContent = data.bytes_formatted || "0 B";
         if (statTimeEl) statTimeEl.textContent = data.time_formatted || "0 sec";
       }
-    } catch (_) {
-      companionOnline = false;
-    }
-  }
-
-  function safeLocalEval(expr) {
-    const clean = expr.replace(/\s+/g, "");
-    if (!/^[0-9+\-*/().]+$/.test(clean) || !/\d/.test(clean)) return null;
-    try {
-      const val = Function(`"use strict"; return (${clean});`)();
-      return typeof val === "number" && Number.isFinite(val) ? val : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  async function askFirefly(prompt) {
-    const q = prompt.trim();
-    if (!q || !ffReply) return;
-    if (mascotEl && typeof mascotEl.setEmotion === "function") {
-      mascotEl.setEmotion("thinking");
-    }
-
-    if (companionOnline) {
-      try {
-        const res = await fetch(`${COMPANION_URL}/api/firefly/ask`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: q }),
-          signal: AbortSignal.timeout(1200),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          ffReply.textContent = data.reply || "Ready.";
-          if (mascotEl && typeof mascotEl.setEmotion === "function" && data.emotion) {
-            mascotEl.setEmotion(data.emotion);
-          }
-          return;
-        }
-      } catch (_) {}
-    }
-
-    const lower = q.toLowerCase();
-    const mathVal = safeLocalEval(q);
-    if (mathVal !== null) {
-      ffReply.textContent = `${q} = ${mathVal}`;
-      if (mascotEl && typeof mascotEl.setEmotion === "function") mascotEl.setEmotion("happy");
-    } else if (lower.includes("shield") || lower.includes("stat")) {
-      const b = statBlockedEl ? statBlockedEl.textContent : "0";
-      const bw = statBandwidthEl ? statBandwidthEl.textContent : "0 MB";
-      ffReply.textContent = `Lumen Shield: ${b} trackers blocked (${bw} saved).`;
-      if (mascotEl && typeof mascotEl.setEmotion === "function") mascotEl.setEmotion("surprised");
-    } else {
-      ffReply.textContent =
-        "Offline local mode. Try `shield`, quick math like `24 * 7`, or run `lumen-companion`.";
-      if (mascotEl && typeof mascotEl.setEmotion === "function") mascotEl.setEmotion("happy");
-    }
+    } catch (_) {}
   }
 
   if (mascotEl && typeof mascotEl.setEmotion === "function") {
@@ -516,45 +448,13 @@
     if (hour >= 23 || hour < 5) {
       mascotEl.setEmotion("sleeping");
     }
-    mascotEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!fireflyPanel) return;
-      const open = fireflyPanel.hidden;
-      fireflyPanel.hidden = !open;
-      mascotEl.setEmotion(open ? "happy" : "happy");
-      if (open && ffInput) ffInput.focus();
-    });
-  }
-
-  if (closeFireflyBtn && fireflyPanel) {
-    closeFireflyBtn.addEventListener("click", () => {
-      fireflyPanel.hidden = true;
-    });
-  }
-
-  if (fireflyPanel) {
-    fireflyPanel.addEventListener("click", (e) => e.stopPropagation());
-    document.addEventListener("click", () => {
-      fireflyPanel.hidden = true;
-    });
-  }
-
-  document.querySelectorAll("[data-ff-cmd]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const cmd = chip.getAttribute("data-ff-cmd");
-      if (cmd === "shield") askFirefly("shield");
-      else if (cmd === "wallpaper") pickWallpaper(true);
-      else if (cmd === "game") window.location.href = "../offline/index.html";
-    });
-  });
-
-  if (ffForm && ffInput) {
-    ffForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const val = ffInput.value.trim();
-      if (!val) return;
-      ffInput.value = "";
-      askFirefly(val);
+    const reactions = ["surprised", "covering_eyes", "happy"];
+    let idx = 0;
+    mascotEl.addEventListener("click", () => {
+      const next = reactions[idx % reactions.length];
+      idx += 1;
+      mascotEl.setEmotion(next);
+      setTimeout(() => mascotEl.setEmotion("happy"), 1500);
     });
   }
 
@@ -716,15 +616,23 @@
     });
   }
 
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-      e.preventDefault();
-      if (cmdPalette && !cmdPalette.hidden) closeCmdPalette();
-      else openCmdPalette();
-    } else if (e.key === "Escape" && cmdPalette && !cmdPalette.hidden) {
-      closeCmdPalette();
-    }
-  });
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const isPaletteKey =
+        ((e.ctrlKey || e.metaKey) && e.code === "KeyK") ||
+        (e.altKey && e.code === "KeyK");
+      if (isPaletteKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (cmdPalette && !cmdPalette.hidden) closeCmdPalette();
+        else openCmdPalette();
+      } else if (e.key === "Escape" && cmdPalette && !cmdPalette.hidden) {
+        closeCmdPalette();
+      }
+    },
+    true
+  );
 
   renderClock();
   setInterval(renderClock, 15000);
