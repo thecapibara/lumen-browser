@@ -150,15 +150,17 @@
       passed: false,
     });
 
-    // Always spawn a glowing spark in every gap
-    sparks.push({
-      x: obX + 20,
-      baseY: topH + gap * 0.5 + (Math.random() * 32 - 16),
-      y: topH + gap * 0.5,
-      r: 8,
-      phase: Math.random() * Math.PI * 2,
-      collected: false,
-    });
+    // Occasional bonus spark (~40% of gaps)
+    if (Math.random() < 0.4) {
+      sparks.push({
+        x: obX + 20,
+        baseY: topH + gap * 0.5 + (Math.random() * 44 - 22),
+        y: topH + gap * 0.5,
+        r: 8,
+        phase: Math.random() * Math.PI * 2,
+        collected: false,
+      });
+    }
   }
 
   function endGame() {
