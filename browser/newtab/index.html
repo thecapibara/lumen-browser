@@ -108,71 +108,99 @@
     </footer>
   </div>
 
-  <!-- Customize Popover -->
-  <aside class="customize-panel" id="customizePanel" hidden aria-label="Customize New Tab">
-    <div class="panel-head">
+  <!-- Customize Slide-Over Drawer -->
+  <aside class="customize-drawer" id="customizePanel" aria-label="Customize New Tab" aria-hidden="true">
+    <div class="drawer-head">
       <span>Customize</span>
       <button type="button" class="panel-close" id="closePanelBtn" aria-label="Close">×</button>
     </div>
 
-    <div class="panel-row">
-      <span class="panel-label">Theme</span>
-      <div class="segmented" role="group" aria-label="Theme">
-        <button type="button" class="seg" data-theme-pick="dark">Dark</button>
-        <button type="button" class="seg" data-theme-pick="light">Light</button>
-      </div>
+    <div class="drawer-body">
+      <section class="drawer-section">
+        <div class="section-head">Appearance</div>
+        <div class="panel-row">
+          <span class="panel-label">Theme</span>
+          <div class="segmented" role="group" aria-label="Theme">
+            <button type="button" class="seg" data-theme-pick="dark">Dark</button>
+            <button type="button" class="seg" data-theme-pick="light">Light</button>
+          </div>
+        </div>
+        <div class="accent-row" role="group" aria-label="Accent color">
+          <button type="button" class="accent-swatch" data-accent-pick="amber" title="Amber" style="--sw:#F5A623"></button>
+          <button type="button" class="accent-swatch" data-accent-pick="indigo" title="Indigo" style="--sw:#818CF8"></button>
+          <button type="button" class="accent-swatch" data-accent-pick="emerald" title="Emerald" style="--sw:#34D399"></button>
+          <button type="button" class="accent-swatch" data-accent-pick="rose" title="Rose" style="--sw:#FB7185"></button>
+          <button type="button" class="accent-swatch" data-accent-pick="cyan" title="Cyan" style="--sw:#38BDF8"></button>
+          <button type="button" class="accent-swatch" data-accent-pick="mono" title="Monochrome" style="--sw:#E5E7EB"></button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-head-row">
+          <span class="section-head">Wallpapers</span>
+          <input type="checkbox" id="toggleWallpapers" class="drawer-check" checked />
+        </div>
+        <div id="wallpaperControls">
+          <label class="panel-toggle">
+            <span>Auto-rotate on new tab</span>
+            <input type="checkbox" id="toggleAutoRotate" checked />
+          </label>
+          <label class="panel-toggle">
+            <span>Blur wallpaper</span>
+            <input type="checkbox" id="toggleBlur" />
+          </label>
+          <div class="wp-grid" id="wallpaperGallery"></div>
+          <input type="file" id="customWpInput" accept="image/*" hidden />
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-head-row">
+          <span class="section-head">Clock</span>
+          <input type="checkbox" id="toggleClock" class="drawer-check" checked />
+        </div>
+        <div id="clockControls">
+          <div class="style-pills" role="group" aria-label="Clock style">
+            <button type="button" class="seg" data-clock-style="bold">Bold</button>
+            <button type="button" class="seg" data-clock-style="serif">Serif</button>
+            <button type="button" class="seg" data-clock-style="light">Light</button>
+            <button type="button" class="seg" data-clock-style="mono">Mono</button>
+            <button type="button" class="seg" data-clock-style="compact">Compact</button>
+          </div>
+          <label class="panel-toggle">
+            <span>Show date</span>
+            <input type="checkbox" id="toggleDate" checked />
+          </label>
+          <label class="panel-toggle">
+            <span>24-hour clock</span>
+            <input type="checkbox" id="toggle24h" checked />
+          </label>
+          <label class="panel-toggle">
+            <span>Frosted backdrop</span>
+            <input type="checkbox" id="toggleClockCard" />
+          </label>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-head">Widgets</div>
+        <label class="panel-toggle">
+          <span>Pinned shortcuts</span>
+          <input type="checkbox" id="toggleShortcuts" checked />
+        </label>
+        <label class="panel-toggle">
+          <span>Lumen Shield stats</span>
+          <input type="checkbox" id="toggleStats" checked />
+        </label>
+        <label class="panel-toggle">
+          <span>Firefly companion</span>
+          <input type="checkbox" id="toggleMascot" checked />
+        </label>
+      </section>
     </div>
 
-    <div class="panel-row">
-      <span class="panel-label">Background</span>
-      <div class="segmented" role="group" aria-label="Background">
-        <button type="button" class="seg" data-bg-pick="wallpaper">Scenic</button>
-        <button type="button" class="seg" data-bg-pick="solid">Solid</button>
-      </div>
-    </div>
-
-    <div class="panel-row">
-      <span class="panel-label">Clock style</span>
-      <div class="segmented" role="group" aria-label="Clock style">
-        <button type="button" class="seg" data-clock-style="bold">Bold</button>
-        <button type="button" class="seg" data-clock-style="light">Light</button>
-        <button type="button" class="seg" data-clock-style="mono">Mono</button>
-      </div>
-    </div>
-
-    <label class="panel-toggle">
-      <span>Clock backdrop</span>
-      <input type="checkbox" id="toggleClockCard" />
-    </label>
-
-    <label class="panel-toggle">
-      <span>Blur wallpaper</span>
-      <input type="checkbox" id="toggleBlur" />
-    </label>
-
-    <label class="panel-toggle">
-      <span>Pinned shortcuts</span>
-      <input type="checkbox" id="toggleShortcuts" checked />
-    </label>
-
-    <label class="panel-toggle">
-      <span>Clock</span>
-      <input type="checkbox" id="toggleClock" checked />
-    </label>
-
-    <label class="panel-toggle">
-      <span>Lumen Shield stats</span>
-      <input type="checkbox" id="toggleStats" checked />
-    </label>
-
-    <label class="panel-toggle">
-      <span>Firefly companion</span>
-      <input type="checkbox" id="toggleMascot" checked />
-    </label>
-
-    <div class="panel-footer">
-      <button type="button" class="panel-btn" id="panelNextWallpaper">Next Wallpaper</button>
-      <a href="../settings/index.html" class="panel-link">Lumen Settings</a>
+    <div class="drawer-foot">
+      <a href="../settings/index.html" class="panel-link">Manage more settings →</a>
     </div>
   </aside>
 

@@ -2,6 +2,7 @@
   const PREFS_KEY = "lumen.newtab.prefs.v1";
   const SHORTCUTS_KEY = "lumen.newtab.shortcuts.v1";
   const LAST_WP_KEY = "lumen.newtab.lastWallpaper";
+  const CUSTOM_WP_KEY = "lumen.newtab.customWallpaper";
   const ONBOARDING_KEY = "lumen.onboarding.config.v1";
 
   const ENGINES = {
@@ -52,10 +53,15 @@
 
   const prefs = {
     theme: initialTheme,
+    accent: "amber", // amber | indigo | emerald | rose | cyan | mono
     bgMode: "wallpaper", // wallpaper | solid
+    wallpaperMode: "auto", // auto | static | custom
+    staticWallpaperId: null,
     engine: "ddg",
-    clockStyle: "bold", // bold | light | mono
+    clockStyle: "bold", // bold | serif | light | mono | compact
     clockCard: false,
+    showDate: true,
+    hour24: true,
     blurWallpaper: false,
     showShortcuts: true,
     showClock: true,
@@ -94,7 +100,10 @@
   const customizePanel = document.getElementById("customizePanel");
   const closePanelBtn = document.getElementById("closePanelBtn");
   const nextWallpaperBtn = document.getElementById("nextWallpaperBtn");
-  const panelNextWallpaper = document.getElementById("panelNextWallpaper");
+  const wallpaperGallery = document.getElementById("wallpaperGallery");
+  const wallpaperControls = document.getElementById("wallpaperControls");
+  const clockControls = document.getElementById("clockControls");
+  const customWpInput = document.getElementById("customWpInput");
   const shortcutModal = document.getElementById("shortcutModal");
   const shortcutForm = document.getElementById("shortcutForm");
   const scName = document.getElementById("scName");
@@ -121,19 +130,42 @@
   }
 
   function pickWallpaper(forceDifferent = true) {
+    if (!bgImage || !bgLayer) return;
+    if (prefs.bgMode === "solid") return;
+
+    if (prefs.wallpaperMode === "custom") {
+      try {
+        const customData = localStorage.getItem(CUSTOM_WP_KEY);
+        if (customData) {
+          bgImage.classList.remove("is-loaded");
+          bgImage.onload = () => bgImage.classList.add("is-loaded");
+          bgImage.src = customData;
+          bgImage.alt = "Custom wallpaper";
+          return;
+        }
+      } catch (_) {}
+      prefs.wallpaperMode = "auto";
+    }
+
     const all = Array.isArray(window.LUMEN_WALLPAPERS) ? window.LUMEN_WALLPAPERS : [];
     const pool = all.filter((w) => w.theme === prefs.theme);
-    if (!pool.length || !bgImage || !bgLayer) return;
+    if (!pool.length) return;
 
-    let lastId = null;
-    try {
-      lastId = localStorage.getItem(LAST_WP_KEY);
-    } catch (_) {}
+    let chosen = null;
+    if (prefs.wallpaperMode === "static" && prefs.staticWallpaperId) {
+      chosen = pool.find((w) => w.id === prefs.staticWallpaperId) || null;
+    }
 
-    const candidates = forceDifferent && pool.length > 1 ? pool.filter((w) => w.id !== lastId) : pool;
-    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!chosen) {
+      let lastId = null;
+      try {
+        lastId = localStorage.getItem(LAST_WP_KEY);
+      } catch (_) {}
+      const candidates = forceDifferent && pool.length > 1 ? pool.filter((w) => w.id !== lastId) : pool;
+      chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
     if (!chosen) return;
-
     try {
       localStorage.setItem(LAST_WP_KEY, chosen.id);
     } catch (_) {}
@@ -145,12 +177,53 @@
     bgImage.alt = chosen.title || "";
   }
 
+  function renderWallpaperGallery() {
+    if (!wallpaperGallery) return;
+    const all = Array.isArray(window.LUMEN_WALLPAPERS) ? window.LUMEN_WALLPAPERS : [];
+    const pool = all.filter((w) => w.theme === prefs.theme);
+    wallpaperGallery.innerHTML = "";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "wp-add" + (prefs.wallpaperMode === "custom" ? " is-active" : "");
+    addBtn.innerHTML = `<span style="font-size:16px;line-height:1">+</span><span>Upload</span>`;
+    addBtn.addEventListener("click", () => {
+      if (customWpInput) customWpInput.click();
+    });
+    wallpaperGallery.appendChild(addBtn);
+
+    pool.forEach((wp) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isActive = prefs.wallpaperMode === "static" && prefs.staticWallpaperId === wp.id;
+      btn.className = "wp-thumb" + (isActive ? " is-active" : "");
+      btn.title = wp.title || wp.id;
+      btn.innerHTML = `<img src="../assets/wallpapers/${wp.file}" alt="${wp.title || ""}" loading="lazy" />`;
+      btn.addEventListener("click", () => {
+        prefs.bgMode = "wallpaper";
+        prefs.wallpaperMode = "static";
+        prefs.staticWallpaperId = wp.id;
+        savePrefs();
+        applyPrefs(true);
+      });
+      wallpaperGallery.appendChild(btn);
+    });
+  }
+
   function renderClock() {
     if (!clockEl) return;
     const now = new Date();
-    const hh = String(now.getHours()).padStart(2, "0");
-    const mm = String(now.getMinutes()).padStart(2, "0");
-    clockEl.textContent = `${hh}:${mm}`;
+    if (prefs.hour24) {
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      clockEl.textContent = `${hh}:${mm}`;
+    } else {
+      clockEl.textContent = now.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+    }
     if (clockDate) {
       clockDate.textContent = now.toLocaleDateString("en-US", {
         weekday: "long",
@@ -246,6 +319,7 @@
 
   function applyPrefs(refreshWallpaper = false) {
     document.documentElement.setAttribute("data-theme", prefs.theme);
+    document.documentElement.setAttribute("data-accent", prefs.accent || "amber");
 
     if (bgLayer) {
       bgLayer.classList.toggle("is-solid", prefs.bgMode === "solid");
@@ -258,25 +332,39 @@
       clockWrap.hidden = !prefs.showClock;
       clockWrap.classList.toggle("no-card", !prefs.clockCard);
     }
+    if (clockDate) {
+      clockDate.hidden = !prefs.showDate;
+    }
     if (clockEl) {
-      clockEl.classList.remove("style-bold", "style-light", "style-mono");
+      clockEl.classList.remove("style-bold", "style-serif", "style-light", "style-mono", "style-compact");
       clockEl.classList.add(`style-${prefs.clockStyle || "bold"}`);
     }
+    if (wallpaperControls) wallpaperControls.hidden = prefs.bgMode === "solid";
+    if (clockControls) clockControls.hidden = !prefs.showClock;
     if (statsCard) statsCard.hidden = !prefs.showStats;
     if (mascotWrap) mascotWrap.hidden = !prefs.showMascot;
-    if (nextWallpaperBtn) nextWallpaperBtn.hidden = prefs.bgMode === "solid";
+    if (nextWallpaperBtn) {
+      nextWallpaperBtn.hidden = prefs.bgMode === "solid" || prefs.wallpaperMode !== "auto";
+    }
 
     document.querySelectorAll("[data-theme-pick]").forEach((b) => {
       b.classList.toggle("is-active", b.getAttribute("data-theme-pick") === prefs.theme);
     });
-    document.querySelectorAll("[data-bg-pick]").forEach((b) => {
-      b.classList.toggle("is-active", b.getAttribute("data-bg-pick") === prefs.bgMode);
+    document.querySelectorAll("[data-accent-pick]").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-accent-pick") === (prefs.accent || "amber"));
     });
     document.querySelectorAll("[data-clock-style]").forEach((b) => {
       b.classList.toggle("is-active", b.getAttribute("data-clock-style") === prefs.clockStyle);
     });
 
+    const toggleWallpapers = document.getElementById("toggleWallpapers");
+    if (toggleWallpapers) toggleWallpapers.checked = prefs.bgMode === "wallpaper";
+    const toggleAutoRotate = document.getElementById("toggleAutoRotate");
+    if (toggleAutoRotate) toggleAutoRotate.checked = prefs.wallpaperMode === "auto";
+
     const mapChecks = [
+      ["toggleDate", "showDate"],
+      ["toggle24h", "hour24"],
       ["toggleClockCard", "clockCard"],
       ["toggleBlur", "blurWallpaper"],
       ["toggleShortcuts", "showShortcuts"],
@@ -289,6 +377,8 @@
       if (el) el.checked = Boolean(prefs[key]);
     });
 
+    renderClock();
+    renderWallpaperGallery();
     if (refreshWallpaper && prefs.bgMode === "wallpaper") {
       pickWallpaper(true);
     }
@@ -336,20 +426,24 @@
     });
   }
 
-  // Customize panel
+  // Customize slide-over drawer
+  function setDrawerOpen(open) {
+    if (!customizePanel || !customizeBtn) return;
+    customizePanel.classList.toggle("is-open", open);
+    customizePanel.setAttribute("aria-hidden", String(!open));
+    customizeBtn.setAttribute("aria-expanded", String(open));
+  }
+
   if (customizeBtn && customizePanel) {
     customizeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const open = customizePanel.hidden;
-      customizePanel.hidden = !open;
-      customizeBtn.setAttribute("aria-expanded", String(open));
+      setDrawerOpen(!customizePanel.classList.contains("is-open"));
     });
+    customizePanel.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("click", () => setDrawerOpen(false));
   }
-  if (closePanelBtn && customizePanel) {
-    closePanelBtn.addEventListener("click", () => {
-      customizePanel.hidden = true;
-      if (customizeBtn) customizeBtn.setAttribute("aria-expanded", "false");
-    });
+  if (closePanelBtn) {
+    closePanelBtn.addEventListener("click", () => setDrawerOpen(false));
   }
 
   document.querySelectorAll("[data-theme-pick]").forEach((btn) => {
@@ -357,19 +451,20 @@
       const nextTheme = btn.getAttribute("data-theme-pick");
       if (nextTheme && nextTheme !== prefs.theme) {
         prefs.theme = nextTheme;
+        if (prefs.wallpaperMode === "static") prefs.wallpaperMode = "auto";
         savePrefs();
         applyPrefs(true);
       }
     });
   });
 
-  document.querySelectorAll("[data-bg-pick]").forEach((btn) => {
+  document.querySelectorAll("[data-accent-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const nextBg = btn.getAttribute("data-bg-pick");
-      if (nextBg) {
-        prefs.bgMode = nextBg;
+      const nextAccent = btn.getAttribute("data-accent-pick");
+      if (nextAccent) {
+        prefs.accent = nextAccent;
         savePrefs();
-        applyPrefs(nextBg === "wallpaper");
+        applyPrefs(false);
       }
     });
   });
@@ -385,7 +480,55 @@
     });
   });
 
+  const toggleWallpapers = document.getElementById("toggleWallpapers");
+  if (toggleWallpapers) {
+    toggleWallpapers.addEventListener("change", () => {
+      prefs.bgMode = toggleWallpapers.checked ? "wallpaper" : "solid";
+      savePrefs();
+      applyPrefs(toggleWallpapers.checked);
+    });
+  }
+
+  const toggleAutoRotate = document.getElementById("toggleAutoRotate");
+  if (toggleAutoRotate) {
+    toggleAutoRotate.addEventListener("change", () => {
+      prefs.wallpaperMode = toggleAutoRotate.checked ? "auto" : "static";
+      savePrefs();
+      applyPrefs(toggleAutoRotate.checked);
+    });
+  }
+
+  if (customWpInput) {
+    customWpInput.addEventListener("change", () => {
+      const file = customWpInput.files && customWpInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1920;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            localStorage.setItem(CUSTOM_WP_KEY, canvas.toDataURL("image/jpeg", 0.85));
+            prefs.bgMode = "wallpaper";
+            prefs.wallpaperMode = "custom";
+            savePrefs();
+            applyPrefs(true);
+          } catch (_) {}
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   [
+    ["toggleDate", "showDate"],
+    ["toggle24h", "hour24"],
     ["toggleClockCard", "clockCard"],
     ["toggleBlur", "blurWallpaper"],
     ["toggleShortcuts", "showShortcuts"],
@@ -403,8 +546,13 @@
     }
   });
 
-  if (nextWallpaperBtn) nextWallpaperBtn.addEventListener("click", () => pickWallpaper(true));
-  if (panelNextWallpaper) panelNextWallpaper.addEventListener("click", () => pickWallpaper(true));
+  if (nextWallpaperBtn) {
+    nextWallpaperBtn.addEventListener("click", () => {
+      prefs.wallpaperMode = "auto";
+      savePrefs();
+      pickWallpaper(true);
+    });
+  }
 
   // Shortcut Modal
   if (scCancel && shortcutModal) {
