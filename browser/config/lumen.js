@@ -30,6 +30,11 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // --- Vertical Tabs & Modern Sidebar (Default: Vertical) ---
 pref("sidebar.revamp", true);
 pref("sidebar.verticalTabs", true);
+pref("sidebar.main.tools", "bookmarks,history");
+
+// --- Suppress Firefox First-Run / Session Infobars ---
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.startup.homepage_override.mstone", "ignore");
 
 // --- Profiles & Mozilla Containers (Workspaces Foundation) ---
 pref("privacy.userContext.enabled", true);

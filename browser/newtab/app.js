@@ -5,10 +5,26 @@
   const ONBOARDING_KEY = "lumen.onboarding.config.v1";
 
   const ENGINES = {
-    ddg: { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
-    google: { name: "Google", url: "https://www.google.com/search?q=" },
-    kagi: { name: "Kagi", url: "https://kagi.com/search?q=" },
-    startpage: { name: "Startpage", url: "https://www.startpage.com/sp/search?query=" },
+    ddg: {
+      name: "DuckDuckGo",
+      url: "https://duckduckgo.com/?q=",
+      icon: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#DE5833"/><path d="M10.5 7.5c2.2 0 3.7 1.4 3.7 3.4 0 1.4-.7 2.5-1.6 3.2l2.9.6c.4.1.6.5.4.8-.5.7-1.7 1.2-3.4 1.2-2.6 0-4.3-1.4-4.3-4 0-3 1.4-5.2 2.3-5.2Z" fill="#FFF"/><circle cx="11.6" cy="10.2" r="0.8" fill="#1C1C1C"/></svg>`,
+    },
+    google: {
+      name: "Google",
+      url: "https://www.google.com/search?q=",
+      icon: `<svg viewBox="0 0 24 24" fill="none"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z" fill="#4285F4"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6C4.7 19.7 8.1 22 12 22Z" fill="#34A853"/><path d="M6.4 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H3.1C2.4 8.9 2 10.4 2 12s.4 3.1 1.1 4.5l3.3-2.6Z" fill="#FBBC05"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8C16.9 3.1 14.7 2 12 2 8.1 2 4.7 4.3 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6Z" fill="#EA4335"/></svg>`,
+    },
+    kagi: {
+      name: "Kagi",
+      url: "https://kagi.com/search?q=",
+      icon: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#FFB319"/><path d="M8 7v10M8 12l5-5M10.5 12l5 5" stroke="#18191F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    },
+    startpage: {
+      name: "Startpage",
+      url: "https://www.startpage.com/sp/search?query=",
+      icon: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#6573FF"/><circle cx="11" cy="11" r="4" stroke="#FFF" stroke-width="2"/><path d="M14 14l3.5 3.5" stroke="#FFF" stroke-width="2" stroke-linecap="round"/></svg>`,
+    },
   };
 
   const DEFAULT_SHORTCUTS = [
@@ -57,7 +73,9 @@
 
   const bgLayer = document.getElementById("bgLayer");
   const bgImage = document.getElementById("bgImage");
+  const clockWrap = document.getElementById("clockWrap");
   const clockEl = document.getElementById("clockEl");
+  const clockDate = document.getElementById("clockDate");
   const shortcutsWrap = document.getElementById("shortcutsWrap");
   const shortcutsGrid = document.getElementById("shortcutsGrid");
   const statsCard = document.getElementById("statsCard");
@@ -66,6 +84,7 @@
   const searchForm = document.getElementById("searchForm");
   const searchInput = document.getElementById("searchInput");
   const engineBtn = document.getElementById("engineBtn");
+  const engineIcon = document.getElementById("engineIcon");
   const engineLabel = document.getElementById("engineLabel");
   const engineMenu = document.getElementById("engineMenu");
   const customizeBtn = document.getElementById("customizeBtn");
@@ -122,6 +141,13 @@
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     clockEl.textContent = `${hh}:${mm}`;
+    if (clockDate) {
+      clockDate.textContent = now.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      });
+    }
   }
 
   function renderShortcuts() {
@@ -136,7 +162,21 @@
 
       const tile = document.createElement("div");
       tile.className = "shortcut-tile";
-      tile.textContent = (sc.name || "?").trim().charAt(0).toUpperCase();
+      const fallbackChar = (sc.name || "?").trim().charAt(0).toUpperCase();
+
+      try {
+        const host = new URL(sc.url).hostname;
+        const img = document.createElement("img");
+        img.className = "shortcut-favicon";
+        img.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
+        img.alt = "";
+        img.onerror = () => {
+          tile.textContent = fallbackChar;
+        };
+        tile.appendChild(img);
+      } catch (_) {
+        tile.textContent = fallbackChar;
+      }
 
       const lbl = document.createElement("span");
       lbl.className = "shortcut-label";
@@ -176,13 +216,14 @@
     if (!engineMenu || !engineLabel) return;
     const current = ENGINES[prefs.engine] || ENGINES.ddg;
     engineLabel.textContent = current.name;
+    if (engineIcon) engineIcon.innerHTML = current.icon;
 
     engineMenu.innerHTML = "";
     Object.entries(ENGINES).forEach(([key, info]) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "engine-option" + (key === prefs.engine ? " is-active" : "");
-      btn.textContent = info.name;
+      btn.innerHTML = `<span class="engine-option-main"><span class="engine-icon">${info.icon}</span><span>${info.name}</span></span>`;
       btn.addEventListener("click", () => {
         prefs.engine = key;
         savePrefs();
@@ -200,7 +241,7 @@
       bgLayer.classList.toggle("is-solid", prefs.bgMode === "solid");
     }
     if (shortcutsWrap) shortcutsWrap.hidden = !prefs.showShortcuts;
-    if (clockEl) clockEl.hidden = !prefs.showClock;
+    if (clockWrap) clockWrap.hidden = !prefs.showClock;
     if (statsCard) statsCard.hidden = !prefs.showStats;
     if (mascotWrap) mascotWrap.hidden = !prefs.showMascot;
     if (nextWallpaperBtn) nextWallpaperBtn.hidden = prefs.bgMode === "solid";

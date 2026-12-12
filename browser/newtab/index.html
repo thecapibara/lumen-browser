@@ -34,11 +34,14 @@
 
     <!-- Center: Clock & Search -->
     <main class="center-stage">
-      <div class="clock" id="clockEl" aria-live="off">19:15</div>
+      <div class="clock-wrap" id="clockWrap">
+        <div class="clock" id="clockEl" aria-live="off">19:15</div>
+        <div class="clock-date" id="clockDate">Saturday, December 12</div>
+      </div>
 
       <form class="search-pill" id="searchForm" autocomplete="off">
         <button type="button" class="engine-btn" id="engineBtn" title="Switch search engine">
-          <img src="../assets/lumen-icon.png" alt="" class="engine-icon" />
+          <span class="engine-icon" id="engineIcon" aria-hidden="true"></span>
           <span id="engineLabel">DuckDuckGo</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <polyline points="6 9 12 15 18 9"></polyline>

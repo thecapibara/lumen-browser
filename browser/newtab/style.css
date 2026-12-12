@@ -105,27 +105,28 @@ body {
 
 .shortcuts-grid {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 12px;
+  gap: clamp(6px, 1.2vw, 12px);
 }
 
 .shortcut-item {
   position: relative;
-  width: 76px;
+  width: clamp(52px, 6.5vw, 72px);
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   text-decoration: none;
   color: var(--text);
   cursor: pointer;
 }
 
 .shortcut-tile {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: clamp(42px, 5vw, 50px);
+  height: clamp(42px, 5vw, 50px);
+  border-radius: 13px;
   background: var(--glass);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -134,9 +135,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
+  overflow: hidden;
   transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.shortcut-favicon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  object-fit: contain;
 }
 
 .shortcut-item:hover .shortcut-tile {
@@ -145,9 +154,9 @@ body {
 }
 
 .shortcut-label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  max-width: 76px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -221,20 +230,41 @@ html[data-theme="light"] .shortcut-label {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 22px;
   padding-bottom: 44px;
 }
 
+.clock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+
 .clock {
-  font-size: 56px;
-  font-weight: 600;
+  font-size: clamp(54px, 7vw, 76px);
+  font-weight: 250;
+  line-height: 1;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.28);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.28);
+}
+
+.clock-date {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.25);
 }
 
 html[data-theme="light"] .clock {
   text-shadow: 0 2px 18px rgba(255, 255, 255, 0.65);
+}
+
+html[data-theme="light"] .clock-date {
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.7);
 }
 
 .search-pill {
@@ -283,7 +313,16 @@ html[data-theme="light"] .clock {
 .engine-icon {
   width: 18px;
   height: 18px;
-  object-fit: contain;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.engine-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .search-input {
@@ -349,7 +388,15 @@ html[data-theme="light"] .clock {
   border-radius: 8px;
   cursor: pointer;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.engine-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .engine-option:hover,
@@ -632,13 +679,16 @@ html[data-theme="light"] .clock {
   display: none !important;
 }
 
+@media (max-width: 460px) {
+  .shortcuts-grid {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 680px) {
   .stats-pill {
     gap: 12px;
     padding: 10px 14px;
-  }
-  .clock {
-    font-size: 42px;
   }
   .bottom-right {
     display: none;

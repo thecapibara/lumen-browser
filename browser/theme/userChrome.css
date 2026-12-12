@@ -36,8 +36,11 @@
 /* Main browser chrome & sidebar surface */
 #navigator-toolbox,
 #sidebar-main,
+sidebar-main,
 #sidebar-box,
-#tabbrowser-tabs {
+#tabbrowser-tabs,
+.tools-and-extensions,
+.bottom-actions {
   background-color: var(--lumen-bg) !important;
   color: var(--lumen-text) !important;
   border-color: var(--lumen-border) !important;
