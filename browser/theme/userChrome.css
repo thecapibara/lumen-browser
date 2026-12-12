@@ -1,34 +1,43 @@
 /* Lumen Browser — Chrome UI Stylesheet (Dark & Light Themes) */
 
 :root {
-  --lumen-bg: #121318;
-  --lumen-surface: #1A1C24;
-  --lumen-surface-hover: #242733;
+  --lumen-bg: #0E0F12;
+  --lumen-surface: #16181D;
+  --lumen-surface-hover: #1F222A;
   --lumen-border: rgba(255, 255, 255, 0.08);
-  --lumen-text: #F2EFE9;
-  --lumen-text-muted: #9BA1B0;
+  --lumen-text: #F3F1EC;
+  --lumen-text-muted: #8E93A0;
   --lumen-accent: #F5A623;
-  --lumen-accent-glow: rgba(245, 166, 35, 0.22);
+  --lumen-accent-glow: rgba(245, 166, 35, 0.18);
   --lumen-radius: 10px;
+
+  /* Modern Firefox chrome variables */
+  --lwt-accent-color: var(--lumen-bg) !important;
+  --toolbar-bgcolor: var(--lumen-bg) !important;
+  --sidebar-background-color: var(--lumen-bg) !important;
+  --toolbox-non-lwt-bgcolor: var(--lumen-bg) !important;
+  --tab-selected-bgcolor: var(--lumen-surface) !important;
+  --urlbar-box-bgcolor: var(--lumen-surface) !important;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --lumen-bg: #FAF8F5;
-    --lumen-surface: #F0ECE4;
-    --lumen-surface-hover: #E5DFD3;
-    --lumen-border: rgba(24, 25, 31, 0.1);
-    --lumen-text: #18191F;
-    --lumen-text-muted: #5E6270;
-    --lumen-accent: #D9820B;
-    --lumen-accent-glow: rgba(217, 130, 11, 0.16);
+    --lumen-bg: #F7F5F0;
+    --lumen-surface: #FFFFFF;
+    --lumen-surface-hover: #ECE8DF;
+    --lumen-border: rgba(18, 19, 24, 0.10);
+    --lumen-text: #16171B;
+    --lumen-text-muted: #606470;
+    --lumen-accent: #C97A0A;
+    --lumen-accent-glow: rgba(201, 122, 10, 0.14);
   }
 }
 
 /* Main browser chrome & sidebar surface */
 #navigator-toolbox,
 #sidebar-main,
-#sidebar-box {
+#sidebar-box,
+#tabbrowser-tabs {
   background-color: var(--lumen-bg) !important;
   color: var(--lumen-text) !important;
   border-color: var(--lumen-border) !important;
@@ -54,8 +63,7 @@
 
 .tabbrowser-tab[selected="true"] .tab-background {
   background-color: var(--lumen-surface) !important;
-  outline: 1px solid var(--lumen-accent) !important;
-  box-shadow: 0 0 10px var(--lumen-accent-glow) !important;
+  outline: 1px solid var(--lumen-border) !important;
 }
 
 .tabbrowser-tab:hover:not([selected="true"]) .tab-background {

@@ -4,8 +4,8 @@
   const state = {
     layout: "vertical",
     theme: "dark",
-    firefly: "quiet",
     shield: "strict",
+    firefly: "quiet",
   };
 
   try {
@@ -14,47 +14,57 @@
       Object.assign(state, saved);
     }
   } catch (_) {
-    // Ignore storage errors in restricted contexts
+    // Ignore restricted storage contexts
   }
 
+  let currentStep = 0;
+  const totalSetupSteps = 4; // 0..3, step 4 is Done
+
+  const steps = Array.from(document.querySelectorAll(".step"));
+  const dots = Array.from(document.querySelectorAll(".dot"));
+  const nav = document.getElementById("wizardNav");
+  const backBtn = document.getElementById("backBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const startBtn = document.getElementById("startBtn");
+  const revisitBtn = document.getElementById("revisitBtn");
+  const copyCliBtn = document.getElementById("copyCliBtn");
+  const doneSummary = document.getElementById("doneSummary");
+  const fireflyArt = document.getElementById("fireflyArt");
+
   const labels = {
-    layout: { vertical: "Вертикальні вкладки", horizontal: "Верхні вкладки" },
-    theme: { dark: "Темна", light: "Світла", system: "Системна" },
-    firefly: { quiet: "Тихий світлячок", hidden: "Світлячок прихований" },
-    shield: { strict: "Строгий Shield", standard: "Стандартний Shield" },
+    layout: { vertical: "Vertical Sidebar", horizontal: "Classic Top Tabs" },
+    theme: { dark: "Dark", light: "Light", system: "System" },
+    shield: { strict: "Strict Shield", standard: "Standard Shield" },
+    firefly: { quiet: "Quiet Firefly", hidden: "Firefly Hidden" },
   };
 
-  const summaryEl = document.getElementById("summaryText");
-  const cliEl = document.getElementById("cliCommand");
-  const mascotEl = document.getElementById("mascotPreview");
-  const copyBtn = document.getElementById("copyBtn");
+  function cliApplyCommand() {
+    return (
+      `cargo run --manifest-path core/Cargo.toml -p lumen-cli -- apply ` +
+      `--layout ${state.layout} --theme ${state.theme} --shield ${state.shield} --firefly ${state.firefly}`
+    );
+  }
 
-  function syncUI() {
+  function syncState() {
     document.documentElement.setAttribute("data-theme", state.theme);
 
-    if (mascotEl) {
-      mascotEl.classList.toggle("is-hidden", state.firefly === "hidden");
+    if (fireflyArt) {
+      fireflyArt.classList.toggle("is-hidden", state.firefly === "hidden");
     }
 
-    document.querySelectorAll("[data-group]").forEach((btn) => {
-      const group = btn.getAttribute("data-group");
-      const val = btn.getAttribute("data-value");
-      btn.classList.toggle("active", state[group] === val);
+    document.querySelectorAll("[data-group]").forEach((el) => {
+      const group = el.getAttribute("data-group");
+      const val = el.getAttribute("data-value");
+      el.classList.toggle("is-selected", state[group] === val);
     });
 
-    if (summaryEl) {
-      summaryEl.textContent = [
+    if (doneSummary) {
+      doneSummary.textContent = [
         labels.layout[state.layout],
         labels.theme[state.theme],
-        labels.firefly[state.firefly],
         labels.shield[state.shield],
+        labels.firefly[state.firefly],
       ].join(" · ");
-    }
-
-    if (cliEl) {
-      cliEl.textContent =
-        `cargo run --manifest-path core/Cargo.toml -p lumen-cli -- apply ` +
-        `--layout ${state.layout} --theme ${state.theme} --shield ${state.shield} --firefly ${state.firefly}`;
     }
 
     try {
@@ -64,31 +74,70 @@
     }
   }
 
-  document.querySelectorAll("[data-group]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const group = btn.getAttribute("data-group");
-      const val = btn.getAttribute("data-value");
+  function goToStep(index) {
+    currentStep = Math.max(0, Math.min(totalSetupSteps, index));
+
+    steps.forEach((s, i) => s.classList.toggle("is-active", i === currentStep));
+    dots.forEach((d, i) => d.classList.toggle("is-active", i === currentStep));
+
+    if (nav) {
+      nav.classList.toggle("is-hidden", currentStep === 0 || currentStep === 4);
+    }
+    if (backBtn) {
+      backBtn.style.visibility = currentStep <= 1 ? "hidden" : "visible";
+    }
+    if (nextBtn) {
+      nextBtn.textContent = currentStep === 3 ? "Finish Setup" : "Continue";
+    }
+  }
+
+  document.querySelectorAll("[data-group]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const group = el.getAttribute("data-group");
+      const val = el.getAttribute("data-value");
       if (group && val) {
         state[group] = val;
-        syncUI();
+        syncState();
       }
     });
   });
 
-  if (copyBtn && cliEl) {
-    copyBtn.addEventListener("click", async () => {
+  if (startBtn) startBtn.addEventListener("click", () => goToStep(1));
+  if (backBtn) backBtn.addEventListener("click", () => goToStep(currentStep - 1));
+  if (nextBtn) nextBtn.addEventListener("click", () => goToStep(currentStep + 1));
+  if (revisitBtn) revisitBtn.addEventListener("click", () => goToStep(1));
+
+  dots.forEach((d) => {
+    d.addEventListener("click", () => {
+      const target = Number(d.getAttribute("data-jump"));
+      if (!Number.isNaN(target)) goToStep(target);
+    });
+  });
+
+  if (copyCliBtn) {
+    copyCliBtn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(cliEl.textContent);
-        const orig = copyBtn.textContent;
-        copyBtn.textContent = "Скопійовано!";
+        await navigator.clipboard.writeText(cliApplyCommand());
+        copyCliBtn.textContent = "Copied!";
         setTimeout(() => {
-          copyBtn.textContent = orig;
-        }, 1500);
+          copyCliBtn.textContent = "Copy CLI apply command";
+        }, 1600);
       } catch (_) {
-        copyBtn.textContent = "Виділи вручну";
+        copyCliBtn.textContent = "Copy failed";
       }
     });
   }
 
-  syncUI();
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" && currentStep > 0 && currentStep < 4) {
+      goToStep(currentStep + 1);
+    } else if (e.key === "ArrowLeft" && currentStep > 1 && currentStep < 4) {
+      goToStep(currentStep - 1);
+    } else if (e.key === "Enter" && currentStep === 0) {
+      goToStep(1);
+    }
+  });
+
+  syncState();
+  goToStep(0);
 })();
