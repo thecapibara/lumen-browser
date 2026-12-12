@@ -1,125 +1,16 @@
-/* Lumen Browser — Native Chrome Theme & #urlbar Shield UI */
+/* Lumen Browser — Native Accent, Callout Suppression & #urlbar Shield UI */
 
 :root {
-  --lumen-bg: #0E0F12;
-  --lumen-surface: #16181D;
-  --lumen-surface-hover: #1F222A;
-  --lumen-border: rgba(255, 255, 255, 0.08);
-  --lumen-text: #F3F1EC;
-  --lumen-text-muted: #8E93A0;
   --lumen-accent: #F5A623;
-  --lumen-accent-glow: rgba(245, 166, 35, 0.18);
-  --lumen-radius: 10px;
-
-  --lwt-accent-color: var(--lumen-bg) !important;
-  --lwt-accent-color-inactive: var(--lumen-bg) !important;
-  --toolbox-bgcolor: var(--lumen-bg) !important;
-  --toolbox-bgcolor-inactive: var(--lumen-bg) !important;
-  --toolbar-bgcolor: var(--lumen-bg) !important;
-  --sidebar-background-color: var(--lumen-bg) !important;
-  --toolbox-non-lwt-bgcolor: var(--lumen-bg) !important;
-  --tab-selected-bgcolor: #1C1F27 !important;
-  --urlbar-box-bgcolor: var(--lumen-surface) !important;
-  --toolbar-field-background-color: #1C1F27 !important;
-  --toolbar-field-color: #F3F1EC !important;
-  --toolbar-field-border-color: rgba(255, 255, 255, 0.14) !important;
-  --toolbar-field-focus-background-color: #1A1D25 !important;
-  --toolbar-field-focus-color: #F3F1EC !important;
-  --toolbar-field-border-color-focus: #F5A623 !important;
-  --toolbar-field-focus-border-color: #F5A623 !important;
-  --focus-outline-color: #F5A623 !important;
-  --urlbar-background-color: #1C1F27 !important;
-  --urlbar-background-color-focus: #1A1D25 !important;
-  --arrowpanel-background: #181B22 !important;
-  --arrowpanel-color: #F3F1EC !important;
-  --arrowpanel-border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --lumen-bg: #F3F0EA;
-    --lumen-surface: #FFFFFF;
-    --lumen-surface-hover: #ECE8DF;
-    --lumen-border: rgba(18, 19, 24, 0.10);
-    --lumen-text: #16171B;
-    --lumen-text-muted: #606470;
     --lumen-accent: #C97A0A;
-    --lumen-accent-glow: rgba(201, 122, 10, 0.14);
-    --tab-selected-bgcolor: #FFFFFF !important;
-    --toolbar-field-background-color: #FFFFFF !important;
-    --toolbar-field-color: #16171B !important;
-    --toolbar-field-border-color: rgba(18, 19, 24, 0.16) !important;
-    --toolbar-field-focus-background-color: #FFFFFF !important;
-    --toolbar-field-focus-color: #16171B !important;
-    --toolbar-field-border-color-focus: #C97A0A !important;
-    --toolbar-field-focus-border-color: #C97A0A !important;
-    --focus-outline-color: #C97A0A !important;
-    --urlbar-background-color: #FFFFFF !important;
-    --urlbar-background-color-focus: #FFFFFF !important;
-    --arrowpanel-background: #FFFFFF !important;
-    --arrowpanel-color: #16171B !important;
-    --arrowpanel-border-color: rgba(18, 19, 24, 0.14) !important;
   }
 }
 
-#navigator-toolbox,
-#nav-bar,
-#TabsToolbar,
-#titlebar,
-#PersonalToolbar,
-#sidebar-main,
-sidebar-main,
-#sidebar-box,
-#tabbrowser-tabs,
-.tools-and-extensions,
-.bottom-actions {
-  background-color: var(--lumen-bg) !important;
-  color: var(--lumen-text) !important;
-  border-color: var(--lumen-border) !important;
-}
-
-#navigator-toolbox {
-  border-bottom: 1px solid var(--lumen-border) !important;
-}
-
-#nav-bar {
-  box-shadow: none !important;
-}
-
-#urlbar > .urlbar-background {
-  background-color: var(--toolbar-field-background-color) !important;
-  border: 1px solid var(--toolbar-field-border-color) !important;
-  border-radius: var(--lumen-radius) !important;
-}
-
-#urlbar:hover:not([focused="true"], [open]) > .urlbar-background {
-  border-color: rgba(255, 255, 255, 0.24) !important;
-}
-
-#urlbar[focused="true"] > .urlbar-background,
-#urlbar[open] > .urlbar-background {
-  background-color: var(--toolbar-field-focus-background-color) !important;
-  border-color: var(--lumen-accent) !important;
-  box-shadow: 0 0 0 2px var(--lumen-accent-glow) !important;
-  outline: none !important;
-}
-
-.tabbrowser-tab .tab-background {
-  border-radius: 8px !important;
-  margin-block: 2px !important;
-}
-
-.tabbrowser-tab[selected="true"] .tab-background {
-  background-color: var(--tab-selected-bgcolor) !important;
-  background-image: none !important;
-  box-shadow: none !important;
-  outline: 1px solid var(--lumen-border) !important;
-}
-
-.tabbrowser-tab:hover:not([selected="true"]) .tab-background {
-  background-color: var(--lumen-surface-hover) !important;
-}
-
+/* Hide Firefox sidebar promo callouts */
 .pinned-tabs-callout,
 #sidebar-main [class*="callout"] {
   display: none !important;
@@ -168,30 +59,17 @@ sidebar-main,
   display: none;
 }
 
-/* Native Brave-style Lumen Shield Panel */
+/* Native Brave-style Lumen Shield Panel using native arrowpanel colors */
 #lumen-shield-panel {
-  --panel-background: #14161B;
-  --panel-color: #F3F1EC;
-  --panel-border-color: rgba(255, 255, 255, 0.12);
+  --panel-background: var(--arrowpanel-background);
+  --panel-color: var(--arrowpanel-color);
+  --panel-border-color: var(--arrowpanel-border-color);
   --panel-padding: 0;
-  --lumen-sp-card: rgba(255, 255, 255, 0.045);
-  --lumen-sp-border: rgba(255, 255, 255, 0.09);
-  --lumen-sp-muted: #989EA9;
-  --lumen-sp-btn-bg: rgba(255, 255, 255, 0.06);
-  --lumen-sp-btn-hover: rgba(255, 255, 255, 0.12);
-}
-
-@media (prefers-color-scheme: light) {
-  #lumen-shield-panel {
-    --panel-background: #FFFFFF;
-    --panel-color: #16171B;
-    --panel-border-color: rgba(18, 19, 24, 0.14);
-    --lumen-sp-card: rgba(18, 19, 24, 0.04);
-    --lumen-sp-border: rgba(18, 19, 24, 0.10);
-    --lumen-sp-muted: #606470;
-    --lumen-sp-btn-bg: rgba(18, 19, 24, 0.05);
-    --lumen-sp-btn-hover: rgba(18, 19, 24, 0.10);
-  }
+  --lumen-sp-card: color-mix(in srgb, currentColor 5%, transparent);
+  --lumen-sp-border: color-mix(in srgb, currentColor 11%, transparent);
+  --lumen-sp-muted: color-mix(in srgb, currentColor 62%, transparent);
+  --lumen-sp-btn-bg: color-mix(in srgb, currentColor 7%, transparent);
+  --lumen-sp-btn-hover: color-mix(in srgb, currentColor 13%, transparent);
 }
 
 .lumen-sp-root {

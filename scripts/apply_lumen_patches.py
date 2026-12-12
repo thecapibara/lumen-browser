@@ -9,10 +9,14 @@ Usage:
 """
 
 import argparse
+import base64
+import io
 import re
 import shutil
 import sys
 from pathlib import Path
+
+from PIL import Image
 
 UI_SUBDIRS = ("newtab", "onboarding", "settings", "offline", "private")
 ASSET_SUBDIRS = ("assets", "chrome")
@@ -358,7 +362,9 @@ pref("dom.security.https_only_mode", true);
 pref("browser.urlbar.suggest.trending", false);
 pref("browser.urlbar.quicksuggest.enabled", false);
 pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
-pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);"""
+pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
+pref("browser.preferences.experimental.hidden", true);
+pref("browser.preferences.moreFromMozilla", false);"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):
@@ -366,6 +372,77 @@ pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);"""
     else:
         text = text.rstrip() + "\n\n" + full_block + "\n"
     path.write_text(text, encoding="utf-8")
+
+
+def patch_design_system_tokens(engine: Path) -> None:
+    path = engine / "toolkit" / "themes" / "shared" / "design-system" / "dist" / "tokens-shared.css"
+    if not path.is_file():
+        raise RuntimeError(f"Design system tokens file not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    begin = "/* --- LUMEN-TOKENS-BEGIN --- */"
+    end = "/* --- LUMEN-TOKENS-END --- */"
+    block = """:root,
+:host(.anonymous-content-host) {
+  --color-accent-primary: light-dark(#C97A0A, #F5A623) !important;
+  --color-accent-primary-hover: light-dark(#A86406, #FFB84D) !important;
+  --color-accent-primary-active: light-dark(#8C5204, #FFD166) !important;
+  --color-accent-primary-selected: light-dark(#C97A0A, #F5A623) !important;
+  --focus-outline-color: light-dark(#C97A0A, #F5A623) !important;
+  --button-text-color-primary: light-dark(#FFFFFF, #14161B) !important;
+  --text-color-accent-primary-selected: light-dark(#FFFFFF, #14161B) !important;
+}"""
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
+    full_block = f"{begin}\n{block}\n{end}"
+    if pattern.search(text):
+        text = pattern.sub(lambda _: full_block, text, count=1)
+    else:
+        text = text.rstrip() + "\n\n" + full_block + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def png_to_svg(png_path: Path, size: int) -> str:
+    with Image.open(png_path) as img:
+        resized = img.convert("RGBA").resize((size, size), Image.LANCZOS)
+        buf = io.BytesIO()
+        resized.save(buf, "PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{size}" height="{size}" viewBox="0 0 {size} {size}">'
+        f'<image width="{size}" height="{size}" '
+        f'xlink:href="data:image/png;base64,{b64}"/></svg>\n'
+    )
+
+
+def patch_mascot_svgs(root: Path, engine: Path) -> int:
+    emotions = root / "browser" / "assets" / "mascot" / "emotions_512"
+    logo = root / "browser" / "assets" / "lumen-icon.png"
+    mapping = [
+        ("toolkit/themes/shared/illustrations/kit-concerned.svg", emotions / "firefly_sad.png", 128),
+        ("toolkit/themes/shared/illustrations/kit-happy.svg", emotions / "firefly_happy.png", 128),
+        ("toolkit/themes/shared/illustrations/kit-confetti.svg", emotions / "firefly_celebrating.png", 128),
+        ("toolkit/themes/shared/illustrations/kit-holding-lock.svg", emotions / "firefly_shield.png", 128),
+        ("browser/themes/shared/preferences/fox-ai.svg", emotions / "firefly_thinking.png", 128),
+        ("browser/themes/shared/privatebrowsing/kit-pbw.svg", emotions / "firefly_covering_eyes.png", 160),
+        ("browser/themes/shared/privatebrowsing/fox-tail.svg", emotions / "firefly_covering_eyes.png", 128),
+        ("browser/themes/shared/sidebar/kit-history-import.svg", emotions / "firefly_happy.png", 128),
+        ("browser/themes/shared/sidebar/kit-page-history.svg", emotions / "firefly_thinking.png", 128),
+        ("browser/themes/shared/sidebar/kit-pinned-tabs-promo.svg", emotions / "firefly_happy.png", 128),
+        ("browser/themes/shared/sidebar/kit-tabs-devices.svg", emotions / "firefly_happy.png", 128),
+        ("browser/themes/shared/sidebar/kit-qr-tabs-devices-empty.svg", emotions / "firefly_sleeping.png", 128),
+        ("browser/themes/shared/sidebar/kit-tabs-devices-error.svg", emotions / "firefly_surprised.png", 128),
+        ("browser/themes/shared/fxa/avatar-fox.svg", logo, 96),
+        ("browser/themes/shared/fxa/avatar-fox-circle.svg", logo, 96),
+    ]
+    replaced = 0
+    for rel_target, src_png, size in mapping:
+        target = engine / rel_target
+        if not target.is_file() or not src_png.is_file():
+            continue
+        target.write_text(png_to_svg(src_png, size), encoding="utf-8")
+        replaced += 1
+    return replaced
 
 
 def main() -> int:
@@ -389,8 +466,13 @@ def main() -> int:
     patch_navigator_toolbox(engine)
     patch_main_popupset(engine)
     patch_branding_prefs(engine)
+    patch_design_system_tokens(engine)
+    mascots_replaced = patch_mascot_svgs(root, engine)
 
-    print(f"Lumen native patches applied ({len(rel_files)} chrome/UI files packaged)")
+    print(
+        f"Lumen native patches applied ({len(rel_files)} chrome/UI files packaged, "
+        f"{mascots_replaced} fox/kit SVGs replaced)"
+    )
     return 0
 
 
