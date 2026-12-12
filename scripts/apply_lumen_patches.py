@@ -507,6 +507,29 @@ def patch_neterror_game(engine: Path) -> None:
         encoding="utf-8",
     )
 
+    parent_path = engine / "toolkit" / "actors" / "NetErrorParent.sys.mjs"
+    if parent_path.is_file():
+        p_text = parent_path.read_text(encoding="utf-8")
+        p_begin = "    /* LUMEN-OFFLINE-GAME-BEGIN */"
+        p_end = "    /* LUMEN-OFFLINE-GAME-END */"
+        p_block = """    if (supportPageSlug === "lumen-offline-game") {
+      this.browser.loadURI(
+        Services.io.newURI("chrome://browser/content/lumen/offline/index.html"),
+        { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }
+      );
+      return;
+    }"""
+        parent_path.write_text(
+            upsert_marker_block(
+                p_text,
+                p_begin,
+                p_end,
+                p_block,
+                "  displayOfflineSupportPage(supportPageSlug) {",
+            ),
+            encoding="utf-8",
+        )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

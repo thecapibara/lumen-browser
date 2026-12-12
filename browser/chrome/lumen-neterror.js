@@ -5,7 +5,8 @@
 (() => {
   function setup() {
     const uri = document.documentURI || "";
-    if (!/[?&]e=(?:netOffline|dnsNotFound|connectionFailure|netTimeout)\b/.test(uri)) {
+    const isOffline = /[?&]e=netOffline\b/.test(uri) || !navigator.onLine;
+    if (!isOffline) {
       return;
     }
     if (document.getElementById("lumen-offline-game-btn")) {
@@ -19,21 +20,15 @@
     btn.textContent = "Play Firefly Night Flight (Space)";
 
     const launchGame = () => {
-      if (document.getElementById("lumen-offline-frame")) return;
-      const frame = document.createElement("iframe");
-      frame.id = "lumen-offline-frame";
-      frame.className = "lumen-offline-frame";
-      frame.src = "chrome://browser/content/lumen/offline/index.html";
-      document.body.appendChild(frame);
-      frame.focus();
+      if (typeof window.RPMSendAsyncMessage === "function") {
+        window.RPMSendAsyncMessage("DisplayOfflineSupportPage", {
+          supportPageSlug: "lumen-offline-game",
+        });
+      }
     };
 
     btn.addEventListener("click", launchGame);
     window.addEventListener("keydown", (e) => {
-      if (e.code === "Escape") {
-        document.getElementById("lumen-offline-frame")?.remove();
-        return;
-      }
       if (
         e.code === "Space" &&
         !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")
