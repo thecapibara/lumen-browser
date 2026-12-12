@@ -450,15 +450,13 @@ body {
   justify-content: center;
 }
 
-.firefly-art {
-  width: 148px;
-  height: 148px;
-  object-fit: contain;
+#fireflyMascot {
+  cursor: pointer;
   transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
-.firefly-art.is-hidden {
-  opacity: 0.22;
+#fireflyMascot.is-hidden {
+  opacity: 0.24;
   filter: grayscale(1);
 }
 

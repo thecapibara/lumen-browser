@@ -29,7 +29,8 @@
   const revisitBtn = document.getElementById("revisitBtn");
   const copyCliBtn = document.getElementById("copyCliBtn");
   const doneSummary = document.getElementById("doneSummary");
-  const fireflyArt = document.getElementById("fireflyArt");
+  const fireflyMascot = document.getElementById("fireflyMascot");
+  let reactionTimer = null;
 
   const labels = {
     layout: { vertical: "Vertical Sidebar", horizontal: "Classic Top Tabs" },
@@ -45,11 +46,37 @@
     );
   }
 
+  function triggerMascotReaction(emotion, settleTo = "happy", ms = 1400) {
+    if (!fireflyMascot || typeof fireflyMascot.setEmotion !== "function") return;
+    if (reactionTimer) clearTimeout(reactionTimer);
+    fireflyMascot.setEmotion(emotion);
+    if (settleTo) {
+      reactionTimer = setTimeout(() => {
+        reactionTimer = null;
+        if (state.firefly === "quiet") {
+          fireflyMascot.setEmotion(settleTo);
+        }
+      }, ms);
+    }
+  }
+
   function syncState() {
     document.documentElement.setAttribute("data-theme", state.theme);
 
-    if (fireflyArt) {
-      fireflyArt.classList.toggle("is-hidden", state.firefly === "hidden");
+    if (fireflyMascot) {
+      const hidden = state.firefly === "hidden";
+      fireflyMascot.classList.toggle("is-hidden", hidden);
+      if (typeof fireflyMascot.setEmotion === "function") {
+        if (hidden) {
+          if (reactionTimer) {
+            clearTimeout(reactionTimer);
+            reactionTimer = null;
+          }
+          fireflyMascot.setEmotion("sleeping");
+        } else if (!reactionTimer) {
+          fireflyMascot.setEmotion("happy");
+        }
+      }
     }
 
     document.querySelectorAll("[data-group]").forEach((el) => {
@@ -98,6 +125,17 @@
       if (group && val) {
         state[group] = val;
         syncState();
+        if (group === "shield" && state.firefly === "quiet") {
+          triggerMascotReaction(val === "strict" ? "angry" : "thinking");
+        } else if (group === "firefly" && val === "quiet") {
+          if (reactionTimer) {
+            clearTimeout(reactionTimer);
+            reactionTimer = null;
+          }
+          if (fireflyMascot && typeof fireflyMascot.setEmotion === "function") {
+            fireflyMascot.setEmotion("happy");
+          }
+        }
       }
     });
   });
@@ -137,6 +175,17 @@
       goToStep(1);
     }
   });
+
+  if (fireflyMascot) {
+    const reactions = ["surprised", "covering_eyes", "happy"];
+    let reactionIdx = 0;
+    fireflyMascot.addEventListener("click", () => {
+      if (state.firefly === "hidden") return;
+      const next = reactions[reactionIdx % reactions.length];
+      reactionIdx += 1;
+      triggerMascotReaction(next, "happy", 1600);
+    });
+  }
 
   syncState();
   goToStep(0);
