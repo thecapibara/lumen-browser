@@ -1,0 +1,8 @@
+[package]
+name = "lumen-shield"
+version = "0.1.0"
+edition = "2021"
+description = "Lumen Shield ad and tracker blocker powered by Brave's adblock-rust"
+
+[dependencies]
+adblock = "0.13"

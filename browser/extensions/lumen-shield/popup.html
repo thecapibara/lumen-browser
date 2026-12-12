@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lumen Shield</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shield-popup">
+    <header class="head">
+      <div class="brand">
+        <img src="../../assets/lumen-icon.png" alt="Lumen" class="brand-icon" />
+        <div>
+          <div class="brand-title">Lumen Shield</div>
+          <div class="site-host" id="siteHost">example.com</div>
+        </div>
+      </div>
+      <button type="button" class="toggle-btn" id="toggleBtn" aria-pressed="true">ON</button>
+    </header>
+
+    <section class="stats">
+      <div class="stat-box">
+        <span class="stat-val" id="tabBlocked">0</span>
+        <span class="stat-lbl">Blocked on this tab</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="totalBlocked">0</span>
+        <span class="stat-lbl">Total blocked</span>
+      </div>
+    </section>
+
+    <p class="status-note" id="statusNote">Trackers and ads are blocked on this site.</p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 use lumen_core::{
     provision_profile, FireflyMode, LumenConfig, ShieldLevel, TabLayout, ThemeMode,
 };
+use lumen_shield::LumenShield;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
@@ -96,6 +97,7 @@ fn print_help() {
            init-profile   Provision .lumen-dev-profile/ with Lumen prefs and theme\n  \
            apply          Update .lumen-dev-profile/ with the selected options\n  \
            launch         Provision (if needed) and launch Lumen (--newtab for New Tab page)\n  \
+           shield-check   Evaluate a URL against Lumen Shield (adblock-rust)\n  \
            help           Show this help message\n\n\
          OPTIONS:\n  \
            --layout <vertical|horizontal>   Tab layout (default: vertical)\n  \
@@ -114,6 +116,51 @@ fn run() -> Result<(), String> {
 
     if matches!(cmd, "help" | "-h" | "--help") {
         print_help();
+        return Ok(());
+    }
+
+    if cmd == "shield-check" {
+        let mut target_url: Option<String> = None;
+        let mut source_url = String::from("https://example.com");
+        let mut req_type = String::from("script");
+        let rest = &args[1..];
+        let mut i = 0;
+        while i < rest.len() {
+            match rest[i].as_str() {
+                "--source" => {
+                    source_url = rest
+                        .get(i + 1)
+                        .cloned()
+                        .ok_or_else(|| "missing value for --source".to_string())?;
+                    i += 2;
+                }
+                "--type" => {
+                    req_type = rest
+                        .get(i + 1)
+                        .cloned()
+                        .ok_or_else(|| "missing value for --type".to_string())?;
+                    i += 2;
+                }
+                other if !other.starts_with("--") && target_url.is_none() => {
+                    target_url = Some(other.to_string());
+                    i += 1;
+                }
+                other => return Err(format!("unexpected argument '{other}'")),
+            }
+        }
+
+        let url = target_url.ok_or_else(|| "usage: lumen-cli shield-check <url> [--source <url>] [--type <type>]".to_string())?;
+        let mut shield = LumenShield::new();
+        let decision = shield.check_request(&url, &source_url, &req_type);
+        if decision.blocked {
+            println!(
+                "BLOCKED {} (rule: {})",
+                url,
+                decision.matched_filter.unwrap_or_else(|| "unknown".to_string())
+            );
+        } else {
+            println!("ALLOWED {}", url);
+        }
         return Ok(());
     }
 
