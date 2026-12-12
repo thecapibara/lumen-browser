@@ -33,27 +33,16 @@ jobs:
       - name: Package Lumen Shield XPI
         run: python scripts/package_extension.py
 
-      - name: Validate Firefox Artifact Build overlay
-        run: python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
-
-      - name: Archive Linux binaries
-        if: matrix.platform == 'linux'
-        run: |
-          tar -czf dist/lumen-core-linux-x86_64.tar.gz -C core/target/release lumen-cli lumen-companion
-
-      - name: Archive Windows binaries
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          Compress-Archive -Path core/target/release/lumen-cli.exe,core/target/release/lumen-companion.exe -DestinationPath dist/lumen-core-windows-x86_64.zip -Force
+      - name: Build standalone Lumen Browser package
+        run: python scripts/build_standalone.py --platform ${{ matrix.platform }}
 
       - name: Upload platform artifacts
         uses: actions/upload-artifact@v4
         with:
           name: lumen-${{ matrix.platform }}
           path: |
+            dist/lumen-browser-${{ matrix.platform }}-x86_64.*
             dist/lumen-shield@lumen.browser.xpi
-            dist/lumen-core-${{ matrix.platform }}-x86_64.*
 
   publish-release:
     needs: build-artifacts
@@ -67,8 +56,8 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p release-files
-          cp artifacts/lumen-linux/lumen-core-linux-x86_64.tar.gz release-files/
-          cp artifacts/lumen-windows/lumen-core-windows-x86_64.zip release-files/
+          cp artifacts/lumen-linux/lumen-browser-linux-x86_64.tar.xz release-files/
+          cp artifacts/lumen-windows/lumen-browser-windows-x86_64.zip release-files/
           cp artifacts/lumen-linux/lumen-shield@lumen.browser.xpi release-files/
 
       - name: Publish GitHub Pre-Release

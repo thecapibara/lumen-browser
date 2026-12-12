@@ -31,6 +31,9 @@ jobs:
       - name: Validate Firefox Artifact Build overlay
         run: python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
 
+      - name: Validate standalone packager
+        run: python scripts/build_standalone.py --platform ${{ matrix.platform }} --dry-run
+
       - name: Validate filter updater
         run: python scripts/update_filters.py --dry-run
 
