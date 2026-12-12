@@ -53,6 +53,34 @@
     }
   }
 
+  const SCRIPTS_PREF = "lumen.shield.blockScriptsHosts";
+  const FORGET_PREF = "lumen.shield.forgetHosts";
+
+  function normalizeHost(host) {
+    return (host || "").trim().replace(/^www\./, "").toLowerCase();
+  }
+
+  function getHostForURI(uri) {
+    if (!uri) return "";
+    if (uri.schemeIs("http") || uri.schemeIs("https")) {
+      return normalizeHost(uri.host);
+    }
+    return "";
+  }
+
+  function getHostSet(prefName) {
+    try {
+      const arr = JSON.parse(Services.prefs.getStringPref(prefName, "[]"));
+      return new Set(Array.isArray(arr) ? arr.map(normalizeHost).filter(Boolean) : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveHostSet(prefName, set) {
+    Services.prefs.setStringPref(prefName, JSON.stringify(Array.from(set)));
+  }
+
   function getSiteLabel(uri) {
     if (!uri) return "Lumen Browser";
     if (uri.schemeIs("http") || uri.schemeIs("https")) {
@@ -94,13 +122,18 @@
   function syncShieldPanel() {
     const browser = window.gBrowser?.selectedBrowser;
     const uri = gBrowser?.currentURI;
+    const host = getHostForURI(uri);
     const hostEl = document.getElementById("lumen-sp-host");
     const stateEl = document.getElementById("lumen-sp-state");
     const masterToggle = document.getElementById("lumen-sp-master");
     const blockedEl = document.getElementById("lumen-sp-blocked");
+    const trackersCountEl = document.getElementById("lumen-sp-trackers-count");
     const trackersSelect = document.getElementById("lumen-sp-trackers");
     const httpsToggle = document.getElementById("lumen-sp-https");
+    const scriptsToggle = document.getElementById("lumen-sp-scripts");
     const fpToggle = document.getElementById("lumen-sp-fp");
+    const cookiesSelect = document.getElementById("lumen-sp-cookies");
+    const forgetToggle = document.getElementById("lumen-sp-forget");
 
     if (hostEl) hostEl.textContent = getSiteLabel(uri);
 
@@ -126,21 +159,44 @@
           : "Shields up for this site";
     }
 
-    if (blockedEl) {
-      blockedEl.textContent = String(getBlockedCount(browser));
-    }
+    const totalCount = getBlockedCount(browser);
+    if (blockedEl) blockedEl.textContent = String(totalCount);
+    if (trackersCountEl) trackersCountEl.textContent = String(totalCount);
 
     if (trackersSelect) {
+      const tpOn = Services.prefs.getBoolPref("privacy.trackingprotection.enabled", true);
+      const abOn = Services.prefs.getBoolPref("lumen.shield.adblock.enabled", true);
       const cat = Services.prefs.getStringPref("browser.contentblocking.category", "strict");
-      trackersSelect.value = ["strict", "standard", "custom"].includes(cat) ? cat : "strict";
+      if (!tpOn && !abOn) {
+        trackersSelect.value = "off";
+      } else if (cat === "standard") {
+        trackersSelect.value = "standard";
+      } else {
+        trackersSelect.value = "strict";
+      }
     }
 
     if (httpsToggle) {
       httpsToggle.checked = Services.prefs.getBoolPref("dom.security.https_only_mode", true);
     }
 
+    if (scriptsToggle) {
+      scriptsToggle.disabled = !host;
+      scriptsToggle.checked = Boolean(host && getHostSet(SCRIPTS_PREF).has(host));
+    }
+
     if (fpToggle) {
       fpToggle.checked = Services.prefs.getBoolPref("privacy.fingerprintingProtection", false);
+    }
+
+    if (cookiesSelect) {
+      const behavior = Services.prefs.getIntPref("network.cookie.cookieBehavior", 5);
+      cookiesSelect.value = ["0", "1", "2", "5"].includes(String(behavior)) ? String(behavior) : "5";
+    }
+
+    if (forgetToggle) {
+      forgetToggle.disabled = !host;
+      forgetToggle.checked = Boolean(host && getHostSet(FORGET_PREF).has(host));
     }
   }
 
@@ -184,7 +240,14 @@
     const trackersSelect = document.getElementById("lumen-sp-trackers");
     if (trackersSelect) {
       trackersSelect.addEventListener("change", () => {
-        Services.prefs.setStringPref("browser.contentblocking.category", trackersSelect.value);
+        if (trackersSelect.value === "off") {
+          Services.prefs.setBoolPref("privacy.trackingprotection.enabled", false);
+          Services.prefs.setBoolPref("lumen.shield.adblock.enabled", false);
+        } else {
+          Services.prefs.setBoolPref("privacy.trackingprotection.enabled", true);
+          Services.prefs.setBoolPref("lumen.shield.adblock.enabled", true);
+          Services.prefs.setStringPref("browser.contentblocking.category", trackersSelect.value);
+        }
       });
     }
 
@@ -195,6 +258,19 @@
       });
     }
 
+    const scriptsToggle = document.getElementById("lumen-sp-scripts");
+    if (scriptsToggle) {
+      scriptsToggle.addEventListener("change", () => {
+        const host = getHostForURI(gBrowser?.currentURI);
+        if (!host) return;
+        const set = getHostSet(SCRIPTS_PREF);
+        if (scriptsToggle.checked) set.add(host);
+        else set.delete(host);
+        saveHostSet(SCRIPTS_PREF, set);
+        gBrowser.reload();
+      });
+    }
+
     const fpToggle = document.getElementById("lumen-sp-fp");
     if (fpToggle) {
       fpToggle.addEventListener("change", () => {
@@ -202,11 +278,30 @@
       });
     }
 
-    const newTabBtn = document.getElementById("lumen-sp-newtab");
-    if (newTabBtn) {
-      newTabBtn.addEventListener("click", () => {
+    const cookiesSelect = document.getElementById("lumen-sp-cookies");
+    if (cookiesSelect) {
+      cookiesSelect.addEventListener("change", () => {
+        Services.prefs.setIntPref("network.cookie.cookieBehavior", Number(cookiesSelect.value));
+      });
+    }
+
+    const forgetToggle = document.getElementById("lumen-sp-forget");
+    if (forgetToggle) {
+      forgetToggle.addEventListener("change", () => {
+        const host = getHostForURI(gBrowser?.currentURI);
+        if (!host) return;
+        const set = getHostSet(FORGET_PREF);
+        if (forgetToggle.checked) set.add(host);
+        else set.delete(host);
+        saveHostSet(FORGET_PREF, set);
+      });
+    }
+
+    const filtersBtn = document.getElementById("lumen-sp-filters");
+    if (filtersBtn) {
+      filtersBtn.addEventListener("click", () => {
         panel.hidePopup();
-        openTrustedLinkIn("about:newtab", "tab");
+        openTrustedLinkIn("chrome://browser/content/lumen/settings/index.html", "tab");
       });
     }
 
@@ -220,6 +315,24 @@
 
     if (window.gBrowser?.tabContainer) {
       gBrowser.tabContainer.addEventListener("TabSelect", updateShieldChrome);
+      gBrowser.tabContainer.addEventListener("TabClose", (event) => {
+        const closedBrowser = event.target?.linkedBrowser;
+        const host = getHostForURI(closedBrowser?.currentURI);
+        if (!host || !getHostSet(FORGET_PREF).has(host)) return;
+        const stillOpen = Array.from(gBrowser.tabs).some(
+          (t) => t !== event.target && getHostForURI(t.linkedBrowser?.currentURI) === host
+        );
+        if (!stillOpen) {
+          Services.clearData.deleteDataFromHost(
+            host,
+            true,
+            Services.clearData.CLEAR_COOKIES |
+              Services.clearData.CLEAR_DOM_STORAGES |
+              Services.clearData.CLEAR_ALL_CACHES,
+            () => {}
+          );
+        }
+      });
       gBrowser.addProgressListener({
         onLocationChange: () => updateShieldChrome(),
         onSecurityChange: () => updateShieldChrome(),

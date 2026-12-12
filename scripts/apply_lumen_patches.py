@@ -277,11 +277,14 @@ def patch_main_popupset(engine: Path) -> None:
 
       <html:div id="lumen-sp-adv-list" class="lumen-sp-adv-list">
         <html:div class="lumen-sp-row">
-          <html:span>Block trackers &amp; ads</html:span>
+          <html:span class="lumen-sp-label-wrap">
+            <html:span>Block trackers &amp; ads</html:span>
+            <html:span id="lumen-sp-trackers-count" class="lumen-sp-pill">0</html:span>
+          </html:span>
           <html:select id="lumen-sp-trackers" class="lumen-sp-select">
             <html:option value="strict">Strict</html:option>
             <html:option value="standard">Standard</html:option>
-            <html:option value="custom">Allow all</html:option>
+            <html:option value="off">Allow all</html:option>
           </html:select>
         </html:div>
 
@@ -294,16 +297,42 @@ def patch_main_popupset(engine: Path) -> None:
         </html:label>
 
         <html:label class="lumen-sp-row">
+          <html:span>Block scripts</html:span>
+          <html:span class="lumen-sp-switch small">
+            <html:input type="checkbox" id="lumen-sp-scripts" />
+            <html:span class="lumen-sp-slider"></html:span>
+          </html:span>
+        </html:label>
+
+        <html:label class="lumen-sp-row">
           <html:span>Block fingerprinting</html:span>
           <html:span class="lumen-sp-switch small">
             <html:input type="checkbox" id="lumen-sp-fp" />
             <html:span class="lumen-sp-slider"></html:span>
           </html:span>
         </html:label>
+
+        <html:div class="lumen-sp-row">
+          <html:span>Block third-party cookies</html:span>
+          <html:select id="lumen-sp-cookies" class="lumen-sp-select">
+            <html:option value="5">Cross-site</html:option>
+            <html:option value="1">Third-party</html:option>
+            <html:option value="2">Block all</html:option>
+            <html:option value="0">Allow all</html:option>
+          </html:select>
+        </html:div>
+
+        <html:label class="lumen-sp-row">
+          <html:span>Forget me when I close this site</html:span>
+          <html:span class="lumen-sp-switch small">
+            <html:input type="checkbox" id="lumen-sp-forget" />
+            <html:span class="lumen-sp-slider"></html:span>
+          </html:span>
+        </html:label>
       </html:div>
 
       <html:div class="lumen-sp-actions">
-        <html:button type="button" id="lumen-sp-newtab" class="lumen-sp-btn">New Tab</html:button>
+        <html:button type="button" id="lumen-sp-filters" class="lumen-sp-btn">Filter lists</html:button>
         <html:button type="button" id="lumen-sp-settings" class="lumen-sp-btn">Global Settings</html:button>
       </html:div>
 
@@ -364,7 +393,10 @@ pref("browser.urlbar.quicksuggest.enabled", false);
 pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
 pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 pref("browser.preferences.experimental.hidden", true);
-pref("browser.preferences.moreFromMozilla", false);"""
+pref("browser.preferences.moreFromMozilla", false);
+pref("lumen.shield.adblock.enabled", true);
+pref("lumen.shield.blockScriptsHosts", "[]");
+pref("lumen.shield.forgetHosts", "[]");"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):
