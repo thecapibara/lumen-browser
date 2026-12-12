@@ -247,7 +247,7 @@ def patch_main_popupset(engine: Path) -> None:
     <html:div class="lumen-sp-root">
       <html:div class="lumen-sp-head">
         <html:div class="lumen-sp-brand">
-          <html:img src="chrome://browser/content/lumen/assets/mascot/mascot_shield.png"
+          <html:img src="chrome://browser/content/lumen/assets/mascot/emotions_512/firefly_shield.png"
                     alt="Lumen Shield"
                     class="lumen-sp-icon" />
           <html:div class="lumen-sp-meta">
