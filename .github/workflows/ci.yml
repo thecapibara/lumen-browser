@@ -30,3 +30,10 @@ jobs:
 
       - name: Validate Firefox Artifact Build overlay
         run: python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
+
+      - name: Validate filter updater
+        run: python scripts/update_filters.py --dry-run
+
+      - name: Validate Linux desktop installer
+        if: matrix.platform == 'linux'
+        run: python scripts/install_linux.py --dry-run

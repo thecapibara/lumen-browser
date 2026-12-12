@@ -27,7 +27,6 @@
   const nextBtn = document.getElementById("nextBtn");
   const startBtn = document.getElementById("startBtn");
   const revisitBtn = document.getElementById("revisitBtn");
-  const copyCliBtn = document.getElementById("copyCliBtn");
   const doneSummary = document.getElementById("doneSummary");
   const fireflyMascot = document.getElementById("fireflyMascot");
   let reactionTimer = null;
@@ -151,20 +150,6 @@
       if (!Number.isNaN(target)) goToStep(target);
     });
   });
-
-  if (copyCliBtn) {
-    copyCliBtn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(cliApplyCommand());
-        copyCliBtn.textContent = "Copied!";
-        setTimeout(() => {
-          copyCliBtn.textContent = "Copy CLI apply command";
-        }, 1600);
-      } catch (_) {
-        copyCliBtn.textContent = "Copy failed";
-      }
-    });
-  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight" && currentStep > 0 && currentStep < 4) {

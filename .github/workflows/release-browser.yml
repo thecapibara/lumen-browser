@@ -29,14 +29,33 @@ jobs:
       - name: Build & test Rust core
         run: cargo test --manifest-path core/Cargo.toml
 
-      - name: Build lumen-cli release binary
-        run: cargo build --release --manifest-path core/Cargo.toml -p lumen-cli
+      - name: Build Rust release binaries
+        run: cargo build --release --manifest-path core/Cargo.toml --workspace
 
-      - name: Prepare Firefox Artifact Build tree
+      - name: Package Lumen Shield XPI
+        run: python scripts/package_extension.py
+
+      - name: Prepare & build Firefox Artifact Build
+        shell: bash
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
-            python3 scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
+            python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run
           else
-            python3 scripts/prepare_firefox.py --platform ${{ matrix.platform }}
+            python scripts/prepare_firefox.py --platform ${{ matrix.platform }}
+            cd engine/firefox-*
+            ./mach build
+            ./mach package
           fi
-        shell: bash
+
+      - name: Upload Lumen release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-${{ matrix.platform }}
+          path: |
+            dist/lumen-shield@lumen.browser.xpi
+            core/target/release/lumen-cli*
+            core/target/release/lumen-companion*
+            engine/firefox-*/obj-lumen-*/dist/*.tar.xz
+            engine/firefox-*/obj-lumen-*/dist/*.zip
+            engine/firefox-*/obj-lumen-*/dist/install/sea/*.exe
+          if-no-files-found: warn

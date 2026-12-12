@@ -38,3 +38,7 @@ Launch Lumen (opens the isolated dev profile on the interactive onboarding page)
 ```bash
 cargo run --manifest-path core/Cargo.toml -p lumen-cli -- launch
 ```
+
+## License
+
+Lumen Browser source code is licensed under the **Mozilla Public License 2.0** ([LICENSE](LICENSE)), matching Mozilla Firefox / Gecko and `adblock-rust`. Lumen branding and mascot artwork are reserved to the author.
