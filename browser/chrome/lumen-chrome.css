@@ -12,10 +12,13 @@
   --lumen-radius: 10px;
 
   --lwt-accent-color: var(--lumen-bg) !important;
+  --lwt-accent-color-inactive: var(--lumen-bg) !important;
+  --toolbox-bgcolor: var(--lumen-bg) !important;
+  --toolbox-bgcolor-inactive: var(--lumen-bg) !important;
   --toolbar-bgcolor: var(--lumen-bg) !important;
   --sidebar-background-color: var(--lumen-bg) !important;
   --toolbox-non-lwt-bgcolor: var(--lumen-bg) !important;
-  --tab-selected-bgcolor: var(--lumen-surface) !important;
+  --tab-selected-bgcolor: #1C1F27 !important;
   --urlbar-box-bgcolor: var(--lumen-surface) !important;
   --toolbar-field-background-color: #1C1F27 !important;
   --toolbar-field-color: #F3F1EC !important;
@@ -42,6 +45,7 @@
     --lumen-text-muted: #606470;
     --lumen-accent: #C97A0A;
     --lumen-accent-glow: rgba(201, 122, 10, 0.14);
+    --tab-selected-bgcolor: #FFFFFF !important;
     --toolbar-field-background-color: #FFFFFF !important;
     --toolbar-field-color: #16171B !important;
     --toolbar-field-border-color: rgba(18, 19, 24, 0.16) !important;
@@ -59,6 +63,10 @@
 }
 
 #navigator-toolbox,
+#nav-bar,
+#TabsToolbar,
+#titlebar,
+#PersonalToolbar,
 #sidebar-main,
 sidebar-main,
 #sidebar-box,
@@ -68,6 +76,14 @@ sidebar-main,
   background-color: var(--lumen-bg) !important;
   color: var(--lumen-text) !important;
   border-color: var(--lumen-border) !important;
+}
+
+#navigator-toolbox {
+  border-bottom: 1px solid var(--lumen-border) !important;
+}
+
+#nav-bar {
+  box-shadow: none !important;
 }
 
 #urlbar > .urlbar-background {
@@ -94,7 +110,9 @@ sidebar-main,
 }
 
 .tabbrowser-tab[selected="true"] .tab-background {
-  background-color: var(--lumen-surface) !important;
+  background-color: var(--tab-selected-bgcolor) !important;
+  background-image: none !important;
+  box-shadow: none !important;
   outline: 1px solid var(--lumen-border) !important;
 }
 
