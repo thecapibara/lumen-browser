@@ -6,15 +6,27 @@ on:
   pull_request:
 
 jobs:
-  rust-core:
+  verify:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+
       - name: Run Rust unit tests
         run: cargo test --manifest-path core/Cargo.toml
-      - name: Build lumen-cli
-        run: cargo build --manifest-path core/Cargo.toml -p lumen-cli
+
+      - name: Build Rust workspace
+        run: cargo build --manifest-path core/Cargo.toml --workspace
+
+      - name: Package Lumen Shield XPI
+        run: python scripts/package_extension.py
+
+      - name: Validate Firefox Artifact Build overlay
+        run: python scripts/prepare_firefox.py --platform ${{ matrix.platform }} --dry-run

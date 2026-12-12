@@ -3,6 +3,12 @@
   "name": "Lumen Shield",
   "version": "0.1.0",
   "description": "Built-in tracker and ad blocker for Lumen Browser.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lumen-shield@lumen.browser",
+      "strict_min_version": "115.0"
+    }
+  },
   "permissions": [
     "webRequest",
     "webRequestBlocking",
@@ -17,12 +23,12 @@
     "default_title": "Lumen Shield",
     "default_popup": "popup.html",
     "default_icon": {
-      "48": "../../assets/lumen-icon.png",
-      "96": "../../assets/lumen-icon.png"
+      "48": "icons/icon.png",
+      "96": "icons/icon.png"
     }
   },
   "icons": {
-    "48": "../../assets/lumen-icon.png",
-    "96": "../../assets/lumen-icon.png"
+    "48": "icons/icon.png",
+    "96": "icons/icon.png"
   }
 }

@@ -28,6 +28,7 @@ def validate_inputs(root: Path, platform: str) -> None:
         root / "browser" / "branding" / "lumen" / "configure.sh",
         root / "browser" / "branding" / "lumen" / "default128.png",
         root / "browser" / "branding" / "lumen" / "lumen.ico",
+        root / "browser" / "policies" / "policies.json",
     ]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
@@ -45,10 +46,21 @@ def overlay_lumen(root: Path, engine_dir: Path, platform: str) -> None:
         if item.is_file():
             shutil.copy2(item, branding_dst / item.name)
 
-    # 3. Default preferences
+    # 3. Default preferences & enterprise policies
     prefs_dst = engine_dir / "browser" / "app" / "profile"
     prefs_dst.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "browser" / "config" / "lumen.js", prefs_dst / "lumen.js")
+
+    dist_dst = engine_dir / "distribution"
+    dist_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / "browser" / "policies" / "policies.json", dist_dst / "policies.json")
+
+    # 4. Lumen UI pages & assets
+    ui_dst = engine_dir / "browser" / "lumen-ui"
+    for folder in ["newtab", "onboarding", "settings", "offline", "assets"]:
+        src_dir = root / "browser" / folder
+        if src_dir.is_dir():
+            shutil.copytree(src_dir, ui_dst / folder, dirs_exist_ok=True)
 
 
 def main() -> int:
@@ -72,7 +84,7 @@ def main() -> int:
         print(f"[dry-run] Lumen {meta.get('version')} | Firefox {ff_ver} | platform={args.platform}")
         print(f"[dry-run] Source URL: {url}")
         print(f"[dry-run] Target dir: {engine_dir}")
-        print("[dry-run] Overlays: mozconfig, browser/branding/lumen/, browser/config/lumen.js")
+        print("[dry-run] Overlays: mozconfig, browser/branding/lumen/, browser/config/lumen.js, policies.json, lumen-ui/")
         return 0
 
     engine_parent.mkdir(parents=True, exist_ok=True)
