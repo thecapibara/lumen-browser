@@ -531,6 +531,60 @@ def patch_neterror_game(engine: Path) -> None:
         )
 
 
+def patch_about_dialog(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "aboutDialog.xhtml"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    if "<!-- LUMEN-ABOUT-PATCHED -->" in text:
+        return
+
+    text = text.replace(
+        '<description class="text-blurb">\n                <label id="aboutDialogHelpLink" is="text-link" data-l10n-id="aboutdialog-help-user"/>\n                <label id="submit-feedback" is="text-link" data-l10n-id="aboutdialog-submit-feedback"/>\n              </description>',
+        '<description class="text-blurb" hidden="true">\n                <label id="aboutDialogHelpLink" is="text-link" data-l10n-id="aboutdialog-help-user"/>\n                <label id="submit-feedback" is="text-link" data-l10n-id="aboutdialog-submit-feedback"/>\n              </description>',
+        1,
+    )
+    text = text.replace(
+        'id="currentChannelText"',
+        'id="currentChannelText" hidden="true"',
+        1,
+    )
+    text = re.sub(
+        r'<vbox id="experimental"[^>]*>.*?</vbox>',
+        '<vbox id="experimental" hidden="true"></vbox>',
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    text = re.sub(
+        r'<description class="text-blurb" id="communityDesc"[^>]*>.*?</description>',
+        '<description class="text-blurb" id="communityDesc">Lumen is an independent, privacy-first open-source browser powered by Mozilla Gecko and Rust (MPL-2.0).</description>',
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    text = re.sub(
+        r'<description class="text-blurb" id="contributeDesc"[^>]*>.*?</description>',
+        '<description class="text-blurb" id="contributeDesc">Explore source code on <label is="text-link" href="https://github.com/thecapibara/lumen-browser">GitHub</label>, check <label is="text-link" href="https://github.com/thecapibara/lumen-browser/releases">Releases</label>, or <label is="text-link" href="https://github.com/thecapibara/lumen-browser/issues">report an issue</label>.</description>',
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    text = re.sub(
+        r'<vbox id="bottomBox">\s*<hbox pack="center">.*?</hbox>',
+        '<vbox id="bottomBox">\n      <hbox pack="center">\n        <label is="text-link" class="bottom-link" useoriginprincipal="true" href="about:license" data-l10n-id="bottomLinks-license"/>\n        <label is="text-link" class="bottom-link" href="https://github.com/thecapibara/lumen-browser">Source Code</label>\n        <label is="text-link" class="bottom-link" href="https://github.com/thecapibara/lumen-browser/issues">Issues &amp; Feedback</label>\n      </hbox>',
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    text = text.replace(
+        "<window ",
+        "<!-- LUMEN-ABOUT-PATCHED -->\n<window ",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--engine", default="engine/firefox")
@@ -555,6 +609,7 @@ def main() -> int:
     patch_design_system_tokens(engine)
     mascots_replaced = patch_mascot_svgs(root, engine)
     patch_neterror_game(engine)
+    patch_about_dialog(engine)
     install_distribution_policies(root, engine)
 
     print(
