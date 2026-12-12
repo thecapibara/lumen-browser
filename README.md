@@ -2,7 +2,7 @@
   <img src="browser/branding/lumen/default128.png" width="96" height="96" alt="Lumen Browser Logo" />
   <h1>Lumen Browser</h1>
   <p>
-    A quiet, privacy-first indie browser for <strong>Linux</strong> and <strong>Windows</strong> — built on a <strong>Mozilla/Gecko</strong> base with a <strong>Rust</strong> core, scenic themes, and a calm firefly companion.
+    A quiet, privacy-first indie browser built on a <strong>native Mozilla/Gecko Artifact Build</strong> with a <strong>Rust</strong> core, scenic themes, a native address-bar Shield, and a calm firefly companion.
   </p>
 
   <p>
@@ -25,31 +25,28 @@
 
 ## Features
 
-- **Your Layout from Day One**: Choose **Vertical Sidebar** (default) or **Classic Top Tabs** in the interactive First-Run Onboarding (`browser/onboarding/`), plus **Dark** and **Light** themes.
+- **Native Gecko Build (`scripts/apply_lumen_branding.py` + `scripts/apply_lumen_patches.py`)**:
+  - Built directly via Mozilla Artifact Builds (`--enable-artifact-builds`, `--with-branding=browser/branding/lumen`) with zero `moz-extension://` URL-bar hacks.
+  - Telemetry-free defaults, Pocket & Firefox Labs disabled, `Lumen View`, and an honest `About Lumen` dialog.
+- **Your Layout from Day One (`browser/onboarding/`)**:
+  - Interactive first-run onboarding on `about:home` to pick **Vertical Sidebar** or **Classic Top Tabs**, **Dark / Light / System** theme, and **Strict / Standard** Shield — updating live browser prefs via `LumenBridge`.
 - **Scenic New Tab (`browser/newtab/`)**:
-  - 40 curated Dark & Light wallpapers with non-repeating rotation, static wallpaper picker, custom image upload, and optional blur.
-  - Firefox-inspired slide-over **Customize** drawer with 6 accent colors (*Amber, Indigo, Emerald, Rose, Cyan, Monochrome*) and 5 clock styles (*Bold, Serif, Light, Mono, Compact*).
-  - Built-in **Command Palette** (`Ctrl+K` / `Alt+K`) across actions and pinned shortcuts.
-- **Lumen Shield (`core/lumen-shield` + MV2 `.xpi`)**:
-  - Powered by Brave's **`adblock-rust`** engine (`adblock = "0.13"`), plus an EasyList/EasyPrivacy filter updater (`scripts/update_filters.py`).
-  - Per-site toolbar Shield modal with HTTPS upgrade, script blocking, fingerprinting protection, and live blocked-tracker stats.
-- **Workspaces & Named Profiles (`core/lumen-core`)**:
-  - Provisions isolated Firefox profiles and Mozilla Container Workspaces (`Personal`, `Work`, `Dev`, `Shopping` in `containers.json`).
-  - Full Manifest V2 + V3 WebExtension compatibility.
-- **Quiet Firefly Companion (`core/lumen-companion`)**:
-  - Animated `<firefly-mascot>` Web Component that stays out of your way on normal sites, covers its eyes in **Private Browsing** (`browser/private/`), and powers an **Offline Firefly Night Flight** mini-game (`browser/offline/`).
-  - Local Rust loopback & Native Messaging companion with optional private **Ollama** AI support (`LUMEN_OLLAMA_URL`).
+  - Native `about:newtab` with 40 curated Dark & Light wallpapers, non-repeating rotation, static gallery, custom image upload, and optional blur.
+  - Slide-over **Customize** drawer with 6 accent colors (*Amber, Indigo, Emerald, Rose, Cyan, Monochrome*) and 5 clock styles (*Bold, Serif, Light, Mono, Compact*).
+  - Built-in **Command Palette** (`Ctrl+K` / `Alt+K`) and live blocked-tracker stats.
+- **Native `#urlbar` Lumen Shield (`browser/chrome/`)**:
+  - Brave-style Shield button & corner badge directly inside the address bar: per-site Shields Up/Down, **Block trackers & ads** (`Strict` / `Standard` / `Allow all`), **HTTPS-Only**, **Block scripts**, **Block fingerprinting**, **Block third-party cookies**, and **Forget me when I close this site**.
+  - Parent-process `LumenAdblocker` (`http-on-modify-request`) paired with a silent background `uBlock Origin` filtering engine (`distribution/policies.json`) for instant ad & YouTube protection.
+- **Quiet Firefly Companion & Offline Mini-Game**:
+  - Animated `<firefly-mascot>` Web Component that stays out of your way on normal sites, covers its eyes in **Private Browsing** (`browser/private/`), and powers **Firefly Night Flight** on offline `about:neterror` pages (`browser/offline/`).
+  - Full WebExtension compatibility (Manifest V2 + V3) and Mozilla Container Workspaces (`Personal`, `Work`, `Dev`, `Shopping`).
 
 ## Architecture
 
-- `browser/` — Mozilla preferences (`config/lumen.js`), enterprise `policies.json`, Dark/Light `userChrome.css` & `userContent.css`, `mozconfig.{linux,windows}`, branding icons (`branding/lumen/`), MV2 `lumen-shield` extension, and Lumen UI pages (`newtab/`, `onboarding/`, `settings/`, `private/`, `offline/`).
-- `core/` — Rust workspace:
-  - `lumen-core` — profile provisioning, `user.js` generation, and `containers.json` workspaces.
-  - `lumen-cli` — CLI for `init-profile`, `apply`, `launch [--newtab]`, `profiles`, and `shield-check`.
-  - `lumen-shield` — `adblock-rust` engine wrapper and EasyList file loader.
-  - `lumen-companion` — local Rust loopback API, Native Messaging host, and Ollama bridge.
-- `scripts/` — `package_extension.py`, `prepare_firefox.py`, `update_filters.py`, `install_linux.py`.
-- `.github/workflows/` — Cross-platform CI (`ci.yml`) and Firefox Artifact Build release workflow (`release-browser.yml`).
+- `browser/` — Native chrome overlays & actors (`chrome/`), UI pages (`newtab/`, `onboarding/`, `private/`, `offline/`), branding assets (`assets/`, `branding/lumen/`), `policies/policies.json`, `config/lumen.js`, and `mozconfig.*`.
+- `core/` — Rust workspace (`adblock-rust` `0.13` wrapper in `lumen-shield`, profile & container provisioning in `lumen-core`, loopback + Ollama companion in `lumen-companion`, and `lumen-cli`).
+- `scripts/` — `apply_lumen_branding.py`, `apply_lumen_patches.py`, `update_filters.py`, `install_linux.py`.
+- `.github/workflows/` — Cross-platform CI (`ci.yml`) and native Firefox Artifact Build release workflow (`release-browser.yml`).
 
 ## Quick Start
 
@@ -59,23 +56,13 @@ Run all Rust unit & integration tests:
 cargo test --manifest-path core/Cargo.toml
 ```
 
-Provision and launch an isolated Lumen dev profile on Linux or Windows:
+Build native Lumen Browser from a `mozilla-firefox/firefox` checkout (`engine/firefox/`):
 
 ```bash
-cargo run --manifest-path core/Cargo.toml -p lumen-cli -- launch --newtab
-```
-
-Package the Lumen Shield `.xpi` extension (includes New Tab override):
-
-```bash
-python3 scripts/package_extension.py
-```
-
-Update EasyList + EasyPrivacy filter lists or install the Linux `.desktop` entry:
-
-```bash
-python3 scripts/update_filters.py
-python3 scripts/install_linux.py
+cp browser/mozconfig.artifact-dev engine/firefox/mozconfig
+python3 scripts/apply_lumen_branding.py
+python3 scripts/apply_lumen_patches.py
+cd engine/firefox && ./mach build && ./mach package
 ```
 
 ## License
