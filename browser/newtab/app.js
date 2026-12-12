@@ -100,6 +100,9 @@
   const scName = document.getElementById("scName");
   const scUrl = document.getElementById("scUrl");
   const scCancel = document.getElementById("scCancel");
+  const cmdPalette = document.getElementById("cmdPalette");
+  const cmdInput = document.getElementById("cmdInput");
+  const cmdList = document.getElementById("cmdList");
 
   function savePrefs() {
     try {
@@ -435,6 +438,165 @@
       setTimeout(() => mascotEl.setEmotion("happy"), 1500);
     });
   }
+
+  // Command Palette (Ctrl+K / Cmd+K)
+  let cmdActiveIdx = 0;
+  let cmdFiltered = [];
+
+  function buildCommands() {
+    const actions = [
+      {
+        title: prefs.theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme",
+        tag: "Theme",
+        run: () => {
+          prefs.theme = prefs.theme === "dark" ? "light" : "dark";
+          savePrefs();
+          applyPrefs(true);
+        },
+      },
+      {
+        title: "Next Scenic Wallpaper",
+        tag: "Appearance",
+        run: () => {
+          prefs.bgMode = "wallpaper";
+          savePrefs();
+          applyPrefs(true);
+        },
+      },
+      {
+        title: prefs.blurWallpaper ? "Disable Wallpaper Blur" : "Enable Wallpaper Blur",
+        tag: "Appearance",
+        run: () => {
+          prefs.blurWallpaper = !prefs.blurWallpaper;
+          savePrefs();
+          applyPrefs(false);
+        },
+      },
+      {
+        title: prefs.clockCard ? "Hide Clock Backdrop" : "Show Clock Backdrop",
+        tag: "Clock",
+        run: () => {
+          prefs.clockCard = !prefs.clockCard;
+          savePrefs();
+          applyPrefs(false);
+        },
+      },
+      {
+        title: prefs.showMascot ? "Hide Firefly Companion" : "Show Firefly Companion",
+        tag: "Companion",
+        run: () => {
+          prefs.showMascot = !prefs.showMascot;
+          savePrefs();
+          applyPrefs(false);
+        },
+      },
+      {
+        title: "Play Firefly Flight (Offline Game)",
+        tag: "Game",
+        run: () => {
+          window.location.href = "../offline/index.html";
+        },
+      },
+      {
+        title: "Open Welcome Setup",
+        tag: "Settings",
+        run: () => {
+          window.location.href = "../onboarding/index.html";
+        },
+      },
+    ];
+
+    const siteItems = shortcuts.map((sc) => ({
+      title: `Open ${sc.name}`,
+      tag: "Shortcut",
+      run: () => {
+        window.location.href = sc.url;
+      },
+    }));
+
+    return [...actions, ...siteItems];
+  }
+
+  function renderCmdList() {
+    if (!cmdList || !cmdInput) return;
+    const q = cmdInput.value.trim().toLowerCase();
+    const all = buildCommands();
+    cmdFiltered = q
+      ? all.filter((item) => item.title.toLowerCase().includes(q) || item.tag.toLowerCase().includes(q))
+      : all;
+    if (cmdActiveIdx >= cmdFiltered.length) cmdActiveIdx = Math.max(0, cmdFiltered.length - 1);
+
+    cmdList.innerHTML = "";
+    cmdFiltered.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cmd-item" + (idx === cmdActiveIdx ? " is-active" : "");
+      btn.innerHTML = `<span>${item.title}</span><span class="cmd-tag">${item.tag}</span>`;
+      btn.addEventListener("click", () => {
+        closeCmdPalette();
+        item.run();
+      });
+      cmdList.appendChild(btn);
+    });
+  }
+
+  function openCmdPalette() {
+    if (!cmdPalette || !cmdInput) return;
+    cmdPalette.hidden = false;
+    cmdInput.value = "";
+    cmdActiveIdx = 0;
+    renderCmdList();
+    cmdInput.focus();
+  }
+
+  function closeCmdPalette() {
+    if (!cmdPalette) return;
+    cmdPalette.hidden = true;
+  }
+
+  if (cmdPalette && cmdInput) {
+    cmdPalette.addEventListener("click", (e) => {
+      if (e.target === cmdPalette) closeCmdPalette();
+    });
+    cmdInput.addEventListener("input", () => {
+      cmdActiveIdx = 0;
+      renderCmdList();
+    });
+    cmdInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (cmdFiltered.length) {
+          cmdActiveIdx = (cmdActiveIdx + 1) % cmdFiltered.length;
+          renderCmdList();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (cmdFiltered.length) {
+          cmdActiveIdx = (cmdActiveIdx - 1 + cmdFiltered.length) % cmdFiltered.length;
+          renderCmdList();
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const chosen = cmdFiltered[cmdActiveIdx];
+        if (chosen) {
+          closeCmdPalette();
+          chosen.run();
+        }
+      } else if (e.key === "Escape") {
+        closeCmdPalette();
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (cmdPalette && !cmdPalette.hidden) closeCmdPalette();
+      else openCmdPalette();
+    } else if (e.key === "Escape" && cmdPalette && !cmdPalette.hidden) {
+      closeCmdPalette();
+    }
+  });
 
   renderClock();
   setInterval(renderClock, 15000);

@@ -1,7 +1,7 @@
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 /// Tab strip layout preference.
@@ -205,7 +205,75 @@ pub fn generate_user_js(base_prefs: &str, config: &LumenConfig) -> String {
     out
 }
 
-/// Provisions or updates a Firefox/Gecko profile directory with Lumen's `user.js` and `chrome/` stylesheets.
+/// Mozilla Container Workspace definition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Workspace {
+    pub id: u32,
+    pub name: &'static str,
+    pub color: &'static str,
+    pub icon: &'static str,
+}
+
+/// Default workspaces provisioned into Firefox `containers.json`.
+pub const DEFAULT_WORKSPACES: &[Workspace] = &[
+    Workspace { id: 1, name: "Personal", color: "blue", icon: "circle" },
+    Workspace { id: 2, name: "Work", color: "orange", icon: "briefcase" },
+    Workspace { id: 3, name: "Dev", color: "purple", icon: "fingerprint" },
+    Workspace { id: 4, name: "Shopping", color: "green", icon: "cart" },
+];
+
+/// Generates Firefox's `containers.json` for isolated tab workspaces.
+pub fn generate_containers_json(workspaces: &[Workspace]) -> String {
+    let last_id = workspaces.iter().map(|w| w.id).max().unwrap_or(0);
+    let mut identities = String::new();
+    for (idx, w) in workspaces.iter().enumerate() {
+        if idx > 0 {
+            identities.push_str(",\n");
+        }
+        identities.push_str(&format!(
+            "    {{\n      \"userContextId\": {},\n      \"public\": true,\n      \"icon\": \"{}\",\n      \"color\": \"{}\",\n      \"name\": \"{}\"\n    }}",
+            w.id, w.icon, w.color, w.name
+        ));
+    }
+    format!(
+        "{{\n  \"version\": 5,\n  \"lastUserContextId\": {last_id},\n  \"identities\": [\n{identities}\n  ]\n}}\n"
+    )
+}
+
+/// Validates and resolves a named profile directory under `.lumen-profiles/<name>`.
+pub fn named_profile_dir(repo_root: &Path, name: &str) -> Result<PathBuf, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(format!(
+            "invalid profile name '{name}': use only letters, digits, '-' or '_'"
+        ));
+    }
+    Ok(repo_root.join(".lumen-profiles").join(trimmed))
+}
+
+/// Lists all named profiles in `.lumen-profiles/`.
+pub fn list_profiles(profiles_root: &Path) -> io::Result<Vec<String>> {
+    if !profiles_root.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut names = Vec::new();
+    for entry in fs::read_dir(profiles_root)? {
+        let entry = entry?;
+        if entry.path().is_dir() {
+            if let Some(name) = entry.file_name().to_str() {
+                names.push(name.to_string());
+            }
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// Provisions or updates a Firefox/Gecko profile directory with Lumen's `user.js`, `containers.json`, and `chrome/` stylesheets.
 pub fn provision_profile(
     repo_root: &Path,
     profile_dir: &Path,
@@ -218,6 +286,9 @@ pub fn provision_profile(
     let base_prefs = fs::read_to_string(&base_prefs_path)?;
     let user_js = generate_user_js(&base_prefs, config);
     fs::write(profile_dir.join("user.js"), user_js)?;
+
+    let containers_json = generate_containers_json(DEFAULT_WORKSPACES);
+    fs::write(profile_dir.join("containers.json"), containers_json)?;
 
     for file_name in ["userChrome.css", "userContent.css"] {
         let src = repo_root.join("browser/theme").join(file_name);
@@ -314,8 +385,34 @@ mod tests {
 
         let user_js = fs::read_to_string(profile_dir.join("user.js")).unwrap();
         assert!(user_js.contains("user_pref(\"extensions.pocket.enabled\", false);"));
+        assert!(profile_dir.join("containers.json").exists());
         assert!(profile_dir.join("chrome/userChrome.css").exists());
         assert!(profile_dir.join("chrome/userContent.css").exists());
+
+        let _ = fs::remove_dir_all(&temp_root);
+    }
+
+    #[test]
+    fn generates_containers_and_lists_profiles() {
+        let json = generate_containers_json(DEFAULT_WORKSPACES);
+        assert!(json.contains("\"version\": 5"));
+        assert!(json.contains("\"lastUserContextId\": 4"));
+        assert!(json.contains("\"name\": \"Work\""));
+        assert!(json.contains("\"name\": \"Dev\""));
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp_root = std::env::temp_dir().join(format!("lumen_profiles_{nonce}"));
+        let profiles_root = temp_root.join(".lumen-profiles");
+        fs::create_dir_all(profiles_root.join("work")).unwrap();
+        fs::create_dir_all(profiles_root.join("personal")).unwrap();
+
+        let listed = list_profiles(&profiles_root).unwrap();
+        assert_eq!(listed, vec!["personal", "work"]);
+        assert!(named_profile_dir(&temp_root, "work").is_ok());
+        assert!(named_profile_dir(&temp_root, "../bad").is_err());
 
         let _ = fs::remove_dir_all(&temp_root);
     }

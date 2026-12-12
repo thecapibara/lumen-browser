@@ -176,6 +176,23 @@
     </div>
   </aside>
 
+  <!-- Command Palette (Ctrl+K) -->
+  <div class="modal-backdrop" id="cmdPalette" hidden>
+    <div class="cmd-card" role="dialog" aria-modal="true" aria-label="Command Palette">
+      <div class="cmd-input-row">
+        <input
+          type="text"
+          id="cmdInput"
+          class="cmd-input"
+          placeholder="Type a command or shortcut..."
+          autocomplete="off"
+        />
+        <kbd class="cmd-kbd">ESC</kbd>
+      </div>
+      <div class="cmd-list" id="cmdList" role="listbox"></div>
+    </div>
+  </div>
+
   <!-- Add Shortcut Modal -->
   <div class="modal-backdrop" id="shortcutModal" hidden>
     <form class="modal-card" id="shortcutForm">

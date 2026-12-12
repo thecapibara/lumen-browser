@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline — Lumen</title>
+  <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="offline-shell">
+    <header class="offline-head">
+      <div>
+        <h1>You're offline</h1>
+        <p>Press <kbd>Space</kbd> or click the sky to fly and collect golden sparks.</p>
+      </div>
+      <div class="score-bar">
+        <span>Score <strong id="scoreVal">0</strong></span>
+        <span>Best <strong id="bestVal">0</strong></span>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="840" height="360"></canvas>
+    </div>
+
+    <footer class="offline-foot">
+      <a href="../newtab/index.html" class="back-link">Back to New Tab</a>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

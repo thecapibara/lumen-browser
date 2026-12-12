@@ -1,5 +1,6 @@
 use lumen_core::{
-    provision_profile, FireflyMode, LumenConfig, ShieldLevel, TabLayout, ThemeMode,
+    list_profiles, named_profile_dir, provision_profile, FireflyMode, LumenConfig, ShieldLevel,
+    TabLayout, ThemeMode,
 };
 use lumen_shield::LumenShield;
 use std::env;
@@ -97,9 +98,11 @@ fn print_help() {
            init-profile   Provision .lumen-dev-profile/ with Lumen prefs and theme\n  \
            apply          Update .lumen-dev-profile/ with the selected options\n  \
            launch         Provision (if needed) and launch Lumen (--newtab for New Tab page)\n  \
+           profiles       Manage named profiles (profiles list | profiles create <name>)\n  \
            shield-check   Evaluate a URL against Lumen Shield (adblock-rust)\n  \
            help           Show this help message\n\n\
          OPTIONS:\n  \
+           --profile <name>                 Use named profile in .lumen-profiles/<name>\n  \
            --layout <vertical|horizontal>   Tab layout (default: vertical)\n  \
            --theme <dark|light|system>      Color theme (default: dark)\n  \
            --shield <strict|standard>       Lumen Shield level (default: strict)\n  \
@@ -165,16 +168,61 @@ fn run() -> Result<(), String> {
     }
 
     let repo_root = find_repo_root()?;
-    let profile_dir = repo_root.join(".lumen-dev-profile");
+
+    if cmd == "profiles" {
+        let sub = args.get(1).map(|s| s.as_str()).unwrap_or("list");
+        match sub {
+            "list" => {
+                let profiles = list_profiles(&repo_root.join(".lumen-profiles"))
+                    .map_err(|e| format!("failed to list profiles: {e}"))?;
+                if profiles.is_empty() {
+                    println!("No named profiles yet. Create one with: lumen-cli profiles create <name>");
+                } else {
+                    for p in profiles {
+                        println!("{p}");
+                    }
+                }
+            }
+            "create" => {
+                let name = args
+                    .get(2)
+                    .ok_or_else(|| "usage: lumen-cli profiles create <name>".to_string())?;
+                let dir = named_profile_dir(&repo_root, name)?;
+                let config = parse_config_args(&args[3..])?;
+                provision_profile(&repo_root, &dir, &config)
+                    .map_err(|e| format!("failed to create profile '{name}': {e}"))?;
+                println!("Created Lumen profile '{name}' at {}", dir.display());
+            }
+            other => return Err(format!("unknown profiles subcommand '{other}'")),
+        }
+        return Ok(());
+    }
+
     let mut launch_newtab = false;
+    let mut profile_name: Option<String> = None;
     let mut filtered_args: Vec<String> = Vec::new();
-    for arg in &args[1..] {
-        if arg == "--newtab" {
+    let rest = &args[1..];
+    let mut i = 0;
+    while i < rest.len() {
+        if rest[i] == "--newtab" {
             launch_newtab = true;
+            i += 1;
+        } else if rest[i] == "--profile" {
+            let val = rest
+                .get(i + 1)
+                .ok_or_else(|| "missing value for --profile".to_string())?;
+            profile_name = Some(val.clone());
+            i += 2;
         } else {
-            filtered_args.push(arg.clone());
+            filtered_args.push(rest[i].clone());
+            i += 1;
         }
     }
+
+    let profile_dir = match profile_name {
+        Some(ref name) => named_profile_dir(&repo_root, name)?,
+        None => repo_root.join(".lumen-dev-profile"),
+    };
     let config = parse_config_args(&filtered_args)?;
 
     match cmd {
