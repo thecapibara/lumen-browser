@@ -238,33 +238,32 @@ html[data-theme="light"] .shortcut-label {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 14px 28px 13px;
+  border-radius: 18px;
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   user-select: none;
 }
 
 .clock {
-  font-size: clamp(54px, 7vw, 76px);
-  font-weight: 250;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  font-size: clamp(44px, 5.2vw, 56px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.28);
+  color: var(--text);
 }
 
 .clock-date {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--text-muted);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.25);
-}
-
-html[data-theme="light"] .clock {
-  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.65);
-}
-
-html[data-theme="light"] .clock-date {
-  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.7);
+  margin-top: 2px;
 }
 
 .search-pill {
