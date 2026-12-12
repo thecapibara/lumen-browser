@@ -1,0 +1,29 @@
+{
+  "name": "Lumen",
+  "version": "0.1.0-alpha",
+  "engine": "gecko",
+  "defaultLayout": "vertical",
+  "defaultTheme": "dark",
+  "defaultFireflyMode": "quiet",
+  "defaultShield": "strict",
+  "palette": {
+    "dark": {
+      "bg": "#121318",
+      "surface": "#1A1C24",
+      "surfaceElevated": "#222530",
+      "text": "#F2EFE9",
+      "textMuted": "#9BA1B0",
+      "accent": "#F5A623",
+      "accentSoft": "#FFD166"
+    },
+    "light": {
+      "bg": "#FAF8F5",
+      "surface": "#F0ECE4",
+      "surfaceElevated": "#FFFFFF",
+      "text": "#18191F",
+      "textMuted": "#5E6270",
+      "accent": "#D9820B",
+      "accentSoft": "#F5A623"
+    }
+  }
+}

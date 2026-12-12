@@ -1,0 +1,8 @@
+[package]
+name = "lumen-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI to provision and launch Lumen Browser dev profiles"
+
+[dependencies]
+lumen-core = { path = "../lumen-core" }

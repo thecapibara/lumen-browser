@@ -1,0 +1,24 @@
+/* Lumen Browser — Content Stylesheet (Internal & Web Pages) */
+
+:root {
+  --lumen-bg: #121318;
+  --lumen-surface: #1A1C24;
+  --lumen-text: #F2EFE9;
+  --lumen-accent: #F5A623;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --lumen-bg: #FAF8F5;
+    --lumen-surface: #F0ECE4;
+    --lumen-text: #18191F;
+    --lumen-accent: #D9820B;
+  }
+}
+
+@-moz-document url-prefix("about:home"), url-prefix("about:newtab"), url-prefix("about:blank") {
+  body {
+    background-color: var(--lumen-bg) !important;
+    color: var(--lumen-text) !important;
+  }
+}

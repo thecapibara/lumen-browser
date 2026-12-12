@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ласкаво просимо в Lumen</title>
+  <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-visual">
+        <img src="../assets/lumen-icon.png" alt="Lumen Icon" class="brand-icon" />
+        <img src="../assets/lumen-firefly.png" alt="Lumen Firefly Mascot" class="mascot-img" id="mascotPreview" />
+      </div>
+      <div class="hero-text">
+        <span class="badge">Lumen 0.1.0-alpha · Gecko + Rust</span>
+        <h1>Затишний браузер без зайвого шуму</h1>
+        <p>Налаштуй вкладки, тему та рівень захисту під себе. Все можна змінити в будь-який момент.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. Розташування вкладок</h2>
+      <p class="section-desc">Обери, як тобі зручніше керувати відкритими сторінками.</p>
+      <div class="options-grid two-col" role="radiogroup" aria-label="Розташування вкладок">
+        <button type="button" class="option-card active" data-group="layout" data-value="vertical">
+          <div class="preview preview-vertical" aria-hidden="true">
+            <div class="pv-sidebar">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="pv-content"></div>
+          </div>
+          <div class="option-title">Вертикальні (сайдбар) <span class="tag">За замовчуванням</span></div>
+          <div class="option-sub">Як у Zen / Arc. Більше простору по вертикалі, зручно при десятках вкладок.</div>
+        </button>
+
+        <button type="button" class="option-card" data-group="layout" data-value="horizontal">
+          <div class="preview preview-horizontal" aria-hidden="true">
+            <div class="pv-topbar">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="pv-content"></div>
+          </div>
+          <div class="option-title">Класичні верхні</div>
+          <div class="option-sub">Звична смуга вкладок зверху без бічної панелі.</div>
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Тема оформлення</h2>
+      <p class="section-desc">Перемкни, щоб одразу побачити палітру Lumen у дії.</p>
+      <div class="options-grid three-col" role="radiogroup" aria-label="Тема оформлення">
+        <button type="button" class="option-card active" data-group="theme" data-value="dark">
+          <div class="swatch swatch-dark"></div>
+          <div class="option-title">Темна</div>
+          <div class="option-sub">Ніч світлячка · Глибокий графіт і теплий бурштин.</div>
+        </button>
+
+        <button type="button" class="option-card" data-group="theme" data-value="light">
+          <div class="swatch swatch-light"></div>
+          <div class="option-title">Світла</div>
+          <div class="option-sub">Денне світло · Теплий папір без сліпучої білизни.</div>
+        </button>
+
+        <button type="button" class="option-card" data-group="theme" data-value="system">
+          <div class="swatch swatch-system"></div>
+          <div class="option-title">Системна</div>
+          <div class="option-sub">Автоматично підлаштовується під тему Linux / Windows.</div>
+        </button>
+      </div>
+    </section>
+
+    <section class="card two-splits">
+      <div>
+        <h2>3. Режим світлячка</h2>
+        <p class="section-desc">Без нав'язливих анімацій під час роботи.</p>
+        <div class="pill-group" role="radiogroup" aria-label="Режим світлячка">
+          <button type="button" class="pill active" data-group="firefly" data-value="quiet">Тихий (іконка в панелі)</button>
+          <button type="button" class="pill" data-group="firefly" data-value="hidden">Приховати маскота</button>
+        </div>
+      </div>
+
+      <div>
+        <h2>4. Lumen Shield</h2>
+        <p class="section-desc">Захист від трекерів і реклами.</p>
+        <div class="pill-group" role="radiogroup" aria-label="Lumen Shield">
+          <button type="button" class="pill active" data-group="shield" data-value="strict">Строгий (рекомендовано)</button>
+          <button type="button" class="pill" data-group="shield" data-value="standard">Стандартний</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="summary-card">
+      <div class="summary-info">
+        <div class="summary-title">Твоя конфігурація</div>
+        <div class="summary-text" id="summaryText"></div>
+      </div>
+      <div class="cli-box">
+        <code id="cliCommand"></code>
+        <button type="button" id="copyBtn" class="copy-btn">Копіювати</button>
+      </div>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Rust build artifacts
+core/target/
+
+# Mozilla / Firefox engine checkout & build outputs
+engine/
+dist/
+
+# Local dev profile created by lumen-cli
+.lumen-dev-profile/
+
+# Editor & OS files
+.DS_Store
+*.swp
+*.swo

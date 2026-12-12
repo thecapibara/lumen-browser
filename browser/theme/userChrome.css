@@ -1,0 +1,63 @@
+/* Lumen Browser — Chrome UI Stylesheet (Dark & Light Themes) */
+
+:root {
+  --lumen-bg: #121318;
+  --lumen-surface: #1A1C24;
+  --lumen-surface-hover: #242733;
+  --lumen-border: rgba(255, 255, 255, 0.08);
+  --lumen-text: #F2EFE9;
+  --lumen-text-muted: #9BA1B0;
+  --lumen-accent: #F5A623;
+  --lumen-accent-glow: rgba(245, 166, 35, 0.22);
+  --lumen-radius: 10px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --lumen-bg: #FAF8F5;
+    --lumen-surface: #F0ECE4;
+    --lumen-surface-hover: #E5DFD3;
+    --lumen-border: rgba(24, 25, 31, 0.1);
+    --lumen-text: #18191F;
+    --lumen-text-muted: #5E6270;
+    --lumen-accent: #D9820B;
+    --lumen-accent-glow: rgba(217, 130, 11, 0.16);
+  }
+}
+
+/* Main browser chrome & sidebar surface */
+#navigator-toolbox,
+#sidebar-main,
+#sidebar-box {
+  background-color: var(--lumen-bg) !important;
+  color: var(--lumen-text) !important;
+  border-color: var(--lumen-border) !important;
+}
+
+/* Clean rounded URL bar */
+#urlbar-background {
+  background-color: var(--lumen-surface) !important;
+  border: 1px solid var(--lumen-border) !important;
+  border-radius: var(--lumen-radius) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--lumen-accent) !important;
+  box-shadow: 0 0 0 2px var(--lumen-accent-glow) !important;
+}
+
+/* Tab styling (works for both vertical sidebar and horizontal strip) */
+.tabbrowser-tab .tab-background {
+  border-radius: 8px !important;
+  margin-block: 2px !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-background {
+  background-color: var(--lumen-surface) !important;
+  outline: 1px solid var(--lumen-accent) !important;
+  box-shadow: 0 0 10px var(--lumen-accent-glow) !important;
+}
+
+.tabbrowser-tab:hover:not([selected="true"]) .tab-background {
+  background-color: var(--lumen-surface-hover) !important;
+}

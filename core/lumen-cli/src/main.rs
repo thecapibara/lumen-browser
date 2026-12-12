@@ -1,0 +1,168 @@
+use lumen_core::{
+    provision_profile, FireflyMode, LumenConfig, ShieldLevel, TabLayout, ThemeMode,
+};
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::{self, Command};
+
+fn find_repo_root() -> Result<PathBuf, String> {
+    let mut dir = env::current_dir().map_err(|e| format!("failed to get cwd: {e}"))?;
+    loop {
+        if dir.join("browser/config/lumen.js").is_file() {
+            return Ok(dir);
+        }
+        if !dir.pop() {
+            return Err(
+                "could not locate repository root (missing browser/config/lumen.js)".to_string(),
+            );
+        }
+    }
+}
+
+fn parse_config_args(args: &[String]) -> Result<LumenConfig, String> {
+    let mut cfg = LumenConfig::default();
+    let mut i = 0;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        let next_val = || -> Result<&str, String> {
+            args.get(i + 1)
+                .map(|s| s.as_str())
+                .ok_or_else(|| format!("missing value for {flag}"))
+        };
+        match flag {
+            "--layout" => {
+                cfg.layout = next_val()?.parse::<TabLayout>()?;
+                i += 2;
+            }
+            "--theme" => {
+                cfg.theme = next_val()?.parse::<ThemeMode>()?;
+                i += 2;
+            }
+            "--shield" => {
+                cfg.shield = next_val()?.parse::<ShieldLevel>()?;
+                i += 2;
+            }
+            "--firefly" => {
+                cfg.firefly = next_val()?.parse::<FireflyMode>()?;
+                i += 2;
+            }
+            other => return Err(format!("unknown flag '{other}'")),
+        }
+    }
+    Ok(cfg)
+}
+
+fn find_firefox_binary() -> Option<PathBuf> {
+    if cfg!(windows) {
+        let candidates = [
+            r"C:\Program Files\Mozilla Firefox\firefox.exe",
+            r"C:\Program Files (x86)\Mozilla Firefox\firefox.exe",
+        ];
+        for path in candidates {
+            let p = PathBuf::from(path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        Some(PathBuf::from("firefox.exe"))
+    } else {
+        let candidates = ["/usr/bin/firefox", "/usr/local/bin/firefox"];
+        for path in candidates {
+            let p = PathBuf::from(path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        Some(PathBuf::from("firefox"))
+    }
+}
+
+fn file_url(path: &Path) -> String {
+    let abs = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let s = abs.to_string_lossy().replace('\\', "/");
+    if s.starts_with('/') {
+        format!("file://{s}")
+    } else {
+        format!("file:///{s}")
+    }
+}
+
+fn print_help() {
+    println!(
+        "lumen-cli — Lumen Browser dev profile manager\n\n\
+         USAGE:\n  \
+           lumen-cli <COMMAND> [OPTIONS]\n\n\
+         COMMANDS:\n  \
+           init-profile   Provision .lumen-dev-profile/ with Lumen prefs and theme\n  \
+           apply          Update .lumen-dev-profile/ with the selected options\n  \
+           launch         Provision (if needed) and launch Lumen on the onboarding page\n  \
+           help           Show this help message\n\n\
+         OPTIONS:\n  \
+           --layout <vertical|horizontal>   Tab layout (default: vertical)\n  \
+           --theme <dark|light|system>      Color theme (default: dark)\n  \
+           --shield <strict|standard>       Lumen Shield level (default: strict)\n  \
+           --firefly <quiet|hidden>         Firefly mascot mode (default: quiet)"
+    );
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let Some(cmd) = args.first().map(|s| s.as_str()) else {
+        print_help();
+        return Ok(());
+    };
+
+    if matches!(cmd, "help" | "-h" | "--help") {
+        print_help();
+        return Ok(());
+    }
+
+    let repo_root = find_repo_root()?;
+    let profile_dir = repo_root.join(".lumen-dev-profile");
+    let config = parse_config_args(&args[1..])?;
+
+    match cmd {
+        "init-profile" | "apply" => {
+            provision_profile(&repo_root, &profile_dir, &config)
+                .map_err(|e| format!("failed to provision profile: {e}"))?;
+            println!(
+                "Lumen profile ready at {}\n  layout={}, theme={}, shield={}, firefly={}",
+                profile_dir.display(),
+                config.layout,
+                config.theme,
+                config.shield,
+                config.firefly
+            );
+        }
+        "launch" => {
+            if !profile_dir.join("user.js").is_file() || args.len() > 1 {
+                provision_profile(&repo_root, &profile_dir, &config)
+                    .map_err(|e| format!("failed to provision profile: {e}"))?;
+            }
+            let firefox = find_firefox_binary()
+                .ok_or_else(|| "could not find Firefox executable".to_string())?;
+            let onboarding_url = file_url(&repo_root.join("browser/onboarding/index.html"));
+
+            println!("Launching Lumen dev profile: {onboarding_url}");
+            Command::new(&firefox)
+                .arg("--no-remote")
+                .arg("--profile")
+                .arg(&profile_dir)
+                .arg(&onboarding_url)
+                .spawn()
+                .map_err(|e| format!("failed to launch {}: {e}", firefox.display()))?;
+        }
+        other => {
+            return Err(format!("unknown command '{other}'. Run 'lumen-cli help' for usage."));
+        }
+    }
+
+    Ok(())
+}
+
+fn main() {
+    if let Err(err) = run() {
+        eprintln!("error: {err}");
+        process::exit(1);
+    }
+}

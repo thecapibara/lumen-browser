@@ -1,0 +1,7 @@
+[package]
+name = "lumen-core"
+version = "0.1.0"
+edition = "2021"
+description = "Core configuration and profile provisioning for Lumen Browser"
+
+[dependencies]
