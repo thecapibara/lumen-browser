@@ -50,7 +50,7 @@ jobs:
       - name: Assemble Linux installers (AppImage, deb, rpm, tar.xz)
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.3.0-dev"; fi
+          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.4.0-dev"; fi
           mkdir -p dist/lumen-browser/distribution/extensions
           tar -xJf engine/firefox/obj-lumen-linux/dist/firefox-*.tar.xz -C dist/lumen-browser --strip-components=1
           cp browser/policies/policies.json dist/lumen-browser/distribution/policies.json
@@ -103,15 +103,19 @@ jobs:
           Copy-Item browser/mozconfig.artifact-win engine/firefox/mozconfig
           python scripts/apply_lumen_branding.py
           python scripts/apply_lumen_patches.py
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          $env:MSYSTEM = "MINGW64"
+          $env:CHERE_INVOKING = "1"
+          $repoUnix = ($PWD.Path -replace '\\','/' -replace '^([A-Za-z]):', { '/' + $_.Groups[1].Value.ToLower() })
           $bash = "C:\mozilla-build\msys2\usr\bin\bash.exe"
-          & $bash -lc "cd engine/firefox && ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode --no-system-changes && ./mach build && ./mach package"
+          & $bash -lc "export PATH='/c/mozilla-build/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/mingw64/bin:/usr/local/bin:/usr/bin:/bin:'`"`$PATH`"; cd '$repoUnix/engine/firefox' && ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode --no-system-changes && ./mach build && ./mach package"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Assemble Windows Inno Setup installer & portable zip
         shell: pwsh
         run: |
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
-          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.3.0-dev' }
+          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.4.0-dev' }
           New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
           $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Select-Object -First 1
           Expand-Archive -Path $zipPkg.FullName -DestinationPath dist/lumen-win-raw -Force
@@ -121,7 +125,9 @@ jobs:
           Invoke-WebRequest -Uri "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" `
             -OutFile dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi
           Compress-Archive -Path dist/lumen-browser-win/* -DestinationPath dist/lumen-browser-windows-x86_64.zip -Force
-          iscc "/DAppVersion=$ver" "/DSourceDir=..\..\dist\lumen-browser-win" installer/windows/lumen.iss
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$ver" "/DSourceDir=..\..\dist\lumen-browser-win" installer/windows/lumen.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows browser installer

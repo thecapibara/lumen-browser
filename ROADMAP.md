@@ -21,7 +21,7 @@ Everything planned for the `v0.5.0-beta` release:
 - [ ] **Compact Mode**: Auto-hide the sidebar and top toolbar via keyboard shortcut, revealing smoothly on hover for distraction-free browsing.
 - [ ] **Split View**: Side-by-side two-tab viewing exposed in the tab context menu and `Ctrl+K` Command Palette.
 - [ ] **Focus / Quiet Mode**: One-click (or `Ctrl+K`) deep-work mode with a focus timer and temporary blocking of distracting sites via native `LumenAdblocker`.
-- [ ] **Local Firefly AI (Ollama) Sidebar**: Optional 100% local AI side panel wired to `core/lumen-companion` (summarize page, explain selection, translate — zero cloud, completely off unless enabled).
+- [ ] **Optional Modular AI Plugin / Sidebar**: 100% disabled by default, zero telemetry, installable/toggleable as an optional module supporting **local Ollama** as well as BYOK cloud providers (**Google Gemini**, **OpenRouter**, and OpenAI-compatible APIs) via `core/lumen-companion` (summarize page, explain selection, translate).
 - [ ] **Auto Dusk / Dawn Themes**: Time-of-day automatic switching between Light mode + morning wallpapers and Dark mode + night wallpapers + sleeping Firefly.
 - [ ] **Settings Export / Import**: Single JSON backup & restore for New Tab preferences, pinned shortcuts, Shield rules, and Workspaces.
 - [ ] **GitHub Release Update Checker**: Quiet daily check against GitHub Releases (zero telemetry) with a subtle in-browser update notice.
