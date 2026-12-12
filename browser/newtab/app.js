@@ -619,8 +619,15 @@
         },
       },
       {
-        title: "Open Welcome Setup",
+        title: "Open Lumen Settings",
         tag: "Settings",
+        run: () => {
+          window.location.href = "../settings/index.html";
+        },
+      },
+      {
+        title: "Open Welcome Setup",
+        tag: "Setup",
         run: () => {
           window.location.href = "../onboarding/index.html";
         },

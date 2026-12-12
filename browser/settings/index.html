@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — Lumen</title>
+  <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="settings-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../assets/lumen-icon.png" alt="Lumen" class="brand-icon" />
+        <div>
+          <div class="brand-name">Lumen</div>
+          <div class="brand-sub">Settings</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Settings categories">
+        <button type="button" class="nav-item is-active" data-section="general">General & Tabs</button>
+        <button type="button" class="nav-item" data-section="appearance">Appearance</button>
+        <button type="button" class="nav-item" data-section="shield">Lumen Shield</button>
+        <button type="button" class="nav-item" data-section="firefly">Firefly & Local AI</button>
+        <button type="button" class="nav-item" data-section="workspaces">Workspaces</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="../newtab/index.html" class="back-btn">Back to New Tab</a>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- General & Tabs -->
+      <section class="panel is-active" id="sec-general">
+        <header class="panel-head">
+          <h1>General & Tabs</h1>
+          <p>Configure tab layout, default search engine, and profile sync.</p>
+        </header>
+
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Tab layout</div>
+              <div class="setting-desc">Applies to Lumen's browser chrome via <code>lumen-cli apply</code>.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-ob="layout" data-val="vertical">Vertical Sidebar</button>
+              <button type="button" class="seg" data-ob="layout" data-val="horizontal">Classic Top</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Default search engine</div>
+              <div class="setting-desc">Used by the New Tab search bar.</div>
+            </div>
+            <select id="engineSelect" class="select-input">
+              <option value="ddg">DuckDuckGo</option>
+              <option value="google">Google</option>
+              <option value="kagi">Kagi</option>
+              <option value="startpage">Startpage</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Sync profile config</div>
+              <div class="setting-desc">Copy CLI command to apply layout & theme to Gecko <code>user.js</code>.</div>
+            </div>
+            <button type="button" class="btn-secondary" id="copyApplyBtn">Copy CLI command</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Appearance -->
+      <section class="panel" id="sec-appearance">
+        <header class="panel-head">
+          <h1>Appearance</h1>
+          <p>Customize Lumen's Dark & Light themes, wallpapers, and clock.</p>
+        </header>
+
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Theme</div>
+              <div class="setting-desc">Switches New Tab, Settings, and scenic wallpaper pool.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-nt="theme" data-val="dark">Dark</button>
+              <button type="button" class="seg" data-nt="theme" data-val="light">Light</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">New Tab background</div>
+              <div class="setting-desc">40 curated scenic artworks or a clean solid canvas.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-nt="bgMode" data-val="wallpaper">Scenic</button>
+              <button type="button" class="seg" data-nt="bgMode" data-val="solid">Solid</button>
+            </div>
+          </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-title">Blur wallpaper</div>
+              <div class="setting-desc">Static GPU-composited blur behind widgets.</div>
+            </div>
+            <input type="checkbox" id="setBlur" class="checkbox-input" />
+          </label>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Clock style</div>
+              <div class="setting-desc">Typography for the New Tab clock.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-nt="clockStyle" data-val="bold">Bold</button>
+              <button type="button" class="seg" data-nt="clockStyle" data-val="light">Light</button>
+              <button type="button" class="seg" data-nt="clockStyle" data-val="mono">Mono</button>
+            </div>
+          </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-title">Clock frosted backdrop</div>
+              <div class="setting-desc">High-contrast glass pill behind the clock.</div>
+            </div>
+            <input type="checkbox" id="setClockCard" class="checkbox-input" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Lumen Shield -->
+      <section class="panel" id="sec-shield">
+        <header class="panel-head">
+          <h1>Lumen Shield</h1>
+          <p>Built-in tracker & ad blocking powered by <code>adblock-rust</code>.</p>
+        </header>
+
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Protection level</div>
+              <div class="setting-desc">Strict blocks cross-site trackers, ads, and fingerprinting.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-ob="shield" data-val="strict">Strict</button>
+              <button type="button" class="seg" data-ob="shield" data-val="standard">Standard</button>
+            </div>
+          </div>
+
+          <div class="allowlist-block">
+            <div class="setting-title">Per-site allowlist</div>
+            <div class="setting-desc">Domains where Lumen Shield is paused.</div>
+            <form class="allowlist-form" id="allowForm">
+              <input type="text" id="allowInput" class="text-input" placeholder="e.g. example.com" />
+              <button type="submit" class="btn-primary">Add</button>
+            </form>
+            <div class="allowlist-tags" id="allowTags"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Firefly & Local AI -->
+      <section class="panel" id="sec-firefly">
+        <header class="panel-head">
+          <h1>Firefly & Local AI</h1>
+          <p>Quiet companion and optional private AI via local Ollama.</p>
+        </header>
+
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Firefly companion</div>
+              <div class="setting-desc">Quiet mode shows a calm icon in New Tab; Hidden disables it.</div>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg" data-ob="firefly" data-val="quiet">Quiet</button>
+              <button type="button" class="seg" data-ob="firefly" data-val="hidden">Hidden</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Ollama endpoint</div>
+              <div class="setting-desc">Local LLM server used by <code>lumen-companion</code> when <code>LUMEN_OLLAMA_URL</code> is set.</div>
+            </div>
+            <input type="text" id="ollamaUrl" class="text-input compact" value="http://127.0.0.1:11434" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Ollama model</div>
+              <div class="setting-desc">Default local model name.</div>
+            </div>
+            <input type="text" id="ollamaModel" class="text-input compact" value="llama3.2" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Companion status</div>
+              <div class="setting-desc" id="companionStatusText">Click Test to check <code>127.0.0.1:47821</code>.</div>
+            </div>
+            <button type="button" class="btn-secondary" id="testCompanionBtn">Test Connection</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspaces -->
+      <section class="panel" id="sec-workspaces">
+        <header class="panel-head">
+          <h1>Workspaces</h1>
+          <p>Isolated cookie & session containers provisioned into every Lumen profile.</p>
+        </header>
+
+        <div class="workspace-grid">
+          <div class="ws-card"><span class="ws-dot blue"></span><div><div class="setting-title">Personal</div><div class="setting-desc">Everyday browsing & personal accounts</div></div></div>
+          <div class="ws-card"><span class="ws-dot orange"></span><div><div class="setting-title">Work</div><div class="setting-desc">Company apps, email & docs</div></div></div>
+          <div class="ws-card"><span class="ws-dot purple"></span><div><div class="setting-title">Dev</div><div class="setting-desc">Localhost, staging & test sessions</div></div></div>
+          <div class="ws-card"><span class="ws-dot green"></span><div><div class="setting-title">Shopping</div><div class="setting-desc">Isolated retail & price checks</div></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

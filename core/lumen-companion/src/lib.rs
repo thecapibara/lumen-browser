@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::Duration;
 
 pub const DEFAULT_PORT: u16 = 47821;
 
@@ -153,18 +154,94 @@ pub fn answer_firefly_query(state: &CompanionState, prompt: &str) -> FireflyRepl
         };
     }
 
+    if let Some(ref base_url) = state.ollama_url {
+        let model = state.ollama_model.as_deref().unwrap_or("llama3.2");
+        return match query_ollama(base_url, model, trimmed) {
+            Ok(answer) => FireflyReply {
+                reply: answer,
+                emotion: "happy".to_string(),
+                source: "ollama".to_string(),
+                ollama_configured: true,
+            },
+            Err(err) => FireflyReply {
+                reply: format!("Could not reach Ollama ({err}). Try `shield`, `help`, or math."),
+                emotion: "sad".to_string(),
+                source: "local".to_string(),
+                ollama_configured: true,
+            },
+        };
+    }
+
     FireflyReply {
-        reply: if ollama_configured {
-            "Ollama is configured; full streaming chat lands in Stage 3. Try `shield` or math for now."
-                .to_string()
-        } else {
-            "Running in offline local mode (no cloud calls). Try `shield`, `help`, or quick math like `42 * 3`."
-                .to_string()
-        },
+        reply: "Running in offline local mode (no cloud calls). Try `shield`, `help`, or quick math like `42 * 3`."
+            .to_string(),
         emotion: "thinking".to_string(),
         source: "local".to_string(),
         ollama_configured,
     }
+}
+
+/// Calls a local Ollama `/api/generate` endpoint over plain HTTP/1.1 (`std::net::TcpStream`).
+pub fn query_ollama(base_url: &str, model: &str, prompt: &str) -> Result<String, String> {
+    let without_scheme = base_url
+        .trim()
+        .strip_prefix("http://")
+        .unwrap_or(base_url.trim());
+    let host_port = without_scheme.split('/').next().unwrap_or("127.0.0.1:11434");
+    let addr = if host_port.contains(':') {
+        host_port.to_string()
+    } else {
+        format!("{host_port}:11434")
+    };
+
+    let mut stream =
+        TcpStream::connect(&addr).map_err(|e| format!("connect {addr}: {e}"))?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(12)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+
+    let body = serde_json::json!({
+        "model": model,
+        "prompt": prompt,
+        "stream": false
+    })
+    .to_string();
+
+    let req = format!(
+        "POST /api/generate HTTP/1.1\r\n\
+         Host: {host_port}\r\n\
+         Content-Type: application/json\r\n\
+         Content-Length: {}\r\n\
+         Connection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+
+    stream
+        .write_all(req.as_bytes())
+        .map_err(|e| format!("write: {e}"))?;
+    stream.flush().map_err(|e| format!("flush: {e}"))?;
+
+    let mut raw = String::new();
+    stream
+        .read_to_string(&mut raw)
+        .map_err(|e| format!("read: {e}"))?;
+
+    let json_body = raw
+        .split_once("\r\n\r\n")
+        .map(|(_, b)| b)
+        .or_else(|| raw.split_once("\n\n").map(|(_, b)| b))
+        .ok_or_else(|| "malformed HTTP response".to_string())?;
+
+    let parsed: serde_json::Value =
+        serde_json::from_str(json_body).map_err(|e| format!("invalid JSON: {e}"))?;
+    let reply = parsed
+        .get("response")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "empty response from Ollama".to_string())?;
+
+    Ok(reply.to_string())
 }
 
 /// Generates Mozilla Native Messaging host manifest JSON for `lumen-companion`.
@@ -457,5 +534,37 @@ mod tests {
         );
         let ask_resp = http_roundtrip(addr, &ask_req);
         assert!(ask_resp.contains("blocked 1 trackers"));
+    }
+
+    #[test]
+    fn queries_mock_ollama_server() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let body = r#"{"response":"Lumen is glowing!"}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+
+        let state = CompanionState {
+            shield: Mutex::new(LumenShield::new()),
+            ollama_url: Some(format!("http://{}", addr)),
+            ollama_model: Some("llama3.2".to_string()),
+        };
+
+        let reply = answer_firefly_query(&state, "How are you?");
+        assert_eq!(reply.reply, "Lumen is glowing!");
+        assert_eq!(reply.source, "ollama");
+        assert_eq!(reply.emotion, "happy");
     }
 }
