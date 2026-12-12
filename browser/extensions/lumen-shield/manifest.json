@@ -22,7 +22,11 @@
   "chrome_url_overrides": {
     "newtab": "newtab/index.html"
   },
+  "chrome_settings_overrides": {
+    "homepage": "newtab/index.html"
+  },
   "browser_action": {
+    "default_area": "navbar",
     "default_title": "Lumen Shield",
     "default_popup": "popup.html",
     "default_icon": {

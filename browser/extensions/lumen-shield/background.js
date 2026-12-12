@@ -84,6 +84,20 @@ browser.storage.local.get(["siteConfigs", "totalBlocked"]).then((data) => {
   }
 });
 
+browser.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") {
+    const onboardingUrl = browser.runtime.getURL("onboarding/index.html");
+    browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+      const tab = tabs[0];
+      if (tab && (!tab.url || tab.url.startsWith("about:"))) {
+        browser.tabs.update(tab.id, { url: onboardingUrl });
+      } else {
+        browser.tabs.create({ url: onboardingUrl });
+      }
+    });
+  }
+});
+
 browser.tabs.onRemoved.addListener((tabId) => {
   tabCounts.delete(tabId);
 });
