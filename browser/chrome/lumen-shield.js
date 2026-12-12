@@ -28,17 +28,24 @@
   ChromeUtils.defineESModuleGetters(lazy, {
     ContentBlockingAllowList:
       "moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs",
+    LumenAdblocker:
+      "chrome://browser/content/lumen/chrome/LumenAdblocker.sys.mjs",
   });
 
   function getBlockedCount(browser) {
+    let count = 0;
+    if (browser?.browserId) {
+      try {
+        count += lazy.LumenAdblocker.getCount(browser.browserId);
+      } catch (_) {}
+    }
     if (!browser || typeof browser.getContentBlockingLog !== "function") {
-      return 0;
+      return count;
     }
     try {
       const raw = browser.getContentBlockingLog();
-      if (!raw) return 0;
+      if (!raw) return count;
       const log = JSON.parse(raw);
-      let count = 0;
       for (const entries of Object.values(log)) {
         if (!Array.isArray(entries)) continue;
         for (const entry of entries) {
@@ -49,7 +56,7 @@
       }
       return count;
     } catch (_) {
-      return 0;
+      return count;
     }
   }
 
@@ -201,6 +208,10 @@
   }
 
   function initLumenShield() {
+    try {
+      lazy.LumenAdblocker.init();
+    } catch (_) {}
+
     const btn = document.getElementById("lumen-shield-button");
     const panel = document.getElementById("lumen-shield-panel");
     if (!btn || !panel) return;
@@ -216,10 +227,13 @@
       masterToggle.addEventListener("change", () => {
         const browser = gBrowser?.selectedBrowser;
         if (!browser || !lazy.ContentBlockingAllowList.canHandle(browser)) return;
+        const host = getHostForURI(gBrowser?.currentURI);
         if (masterToggle.checked) {
           lazy.ContentBlockingAllowList.remove(browser);
+          lazy.LumenAdblocker.setSiteDisabled(host, false);
         } else {
           lazy.ContentBlockingAllowList.add(browser);
+          lazy.LumenAdblocker.setSiteDisabled(host, true);
         }
         updateShieldChrome();
         syncShieldPanel();
@@ -334,11 +348,36 @@
         }
       });
       gBrowser.addProgressListener({
-        onLocationChange: () => updateShieldChrome(),
+        onLocationChange: (webProgress, _req, _loc, flags) => {
+          if (
+            webProgress?.isTopLevel &&
+            !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT) &&
+            gBrowser.selectedBrowser?.browserId
+          ) {
+            lazy.LumenAdblocker.resetCount(gBrowser.selectedBrowser.browserId);
+          }
+          updateShieldChrome();
+        },
         onSecurityChange: () => updateShieldChrome(),
         onStateChange: () => updateShieldChrome(),
       });
     }
+
+    const blockedObserver = (_subj, _topic, data) => {
+      if (String(gBrowser?.selectedBrowser?.browserId) === data) {
+        updateShieldChrome();
+      }
+    };
+    Services.obs.addObserver(blockedObserver, "lumen-shield-blocked");
+    window.addEventListener(
+      "unload",
+      () => {
+        try {
+          Services.obs.removeObserver(blockedObserver, "lumen-shield-blocked");
+        } catch (_) {}
+      },
+      { once: true }
+    );
 
     updateShieldChrome();
   }
