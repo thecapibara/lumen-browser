@@ -6,6 +6,7 @@
 
   const nt = {
     theme: "dark",
+    accent: "amber",
     bgMode: "wallpaper",
     engine: "ddg",
     clockStyle: "bold",
@@ -37,6 +38,14 @@
     Object.assign(ai, JSON.parse(localStorage.getItem(AI_KEY) || "null") || {});
     const savedAllow = JSON.parse(localStorage.getItem(ALLOWLIST_KEY) || "null");
     if (Array.isArray(savedAllow)) allowlist = savedAllow;
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("theme") === "dark" || params.get("theme") === "light") {
+      nt.theme = params.get("theme");
+    }
+    if (params.get("accent")) {
+      nt.accent = params.get("accent");
+    }
   } catch (_) {}
 
   function saveAll() {
@@ -50,6 +59,12 @@
 
   function syncUI() {
     document.documentElement.setAttribute("data-theme", nt.theme);
+    document.documentElement.setAttribute("data-accent", nt.accent || "amber");
+
+    const backLink = document.getElementById("backToNewTab");
+    if (backLink) {
+      backLink.href = `../newtab/index.html?theme=${encodeURIComponent(nt.theme)}&accent=${encodeURIComponent(nt.accent || "amber")}`;
+    }
 
     document.querySelectorAll("[data-nt]").forEach((btn) => {
       const k = btn.getAttribute("data-nt");

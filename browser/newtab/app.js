@@ -72,6 +72,13 @@
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
     if (saved && typeof saved === "object") Object.assign(prefs, saved);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("theme") === "dark" || params.get("theme") === "light") {
+      prefs.theme = params.get("theme");
+    }
+    if (params.get("accent")) {
+      prefs.accent = params.get("accent");
+    }
   } catch (_) {}
 
   let shortcuts = DEFAULT_SHORTCUTS.slice();
@@ -104,6 +111,7 @@
   const wallpaperControls = document.getElementById("wallpaperControls");
   const clockControls = document.getElementById("clockControls");
   const customWpInput = document.getElementById("customWpInput");
+  const moreSettingsLink = document.getElementById("moreSettingsLink");
   const shortcutModal = document.getElementById("shortcutModal");
   const shortcutForm = document.getElementById("shortcutForm");
   const scName = document.getElementById("scName");
@@ -376,6 +384,10 @@
       const el = document.getElementById(id);
       if (el) el.checked = Boolean(prefs[key]);
     });
+
+    if (moreSettingsLink) {
+      moreSettingsLink.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+    }
 
     renderClock();
     renderWallpaperGallery();
@@ -699,7 +711,7 @@
         title: "Open Lumen Settings",
         tag: "Settings",
         run: () => {
-          window.location.href = "../settings/index.html";
+          window.location.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
         },
       },
       {

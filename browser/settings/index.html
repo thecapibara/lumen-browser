@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Settings — Lumen</title>
   <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <script>
+    (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const saved = JSON.parse(localStorage.getItem("lumen.newtab.prefs.v1") || "null") || {};
+        const t = params.get("theme") || saved.theme || "dark";
+        const a = params.get("accent") || saved.accent || "amber";
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.setAttribute("data-accent", a);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -27,7 +39,7 @@
       </nav>
 
       <div class="sidebar-foot">
-        <a href="../newtab/index.html" class="back-btn">Back to New Tab</a>
+        <a href="../newtab/index.html" class="back-btn" id="backToNewTab">Back to New Tab</a>
       </div>
     </aside>
 

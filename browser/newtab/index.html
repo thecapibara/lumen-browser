@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>New Tab</title>
   <link rel="icon" type="image/png" href="../assets/lumen-icon.png" />
+  <script>
+    (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const saved = JSON.parse(localStorage.getItem("lumen.newtab.prefs.v1") || "null") || {};
+        const t = params.get("theme") || saved.theme || "dark";
+        const a = params.get("accent") || saved.accent || "amber";
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.setAttribute("data-accent", a);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -34,7 +46,7 @@
 
     <!-- Center: Clock & Search -->
     <main class="center-stage">
-      <div class="clock-wrap" id="clockWrap">
+      <div class="clock-wrap no-card" id="clockWrap">
         <div class="clock" id="clockEl" aria-live="off">19:15</div>
         <div class="clock-date" id="clockDate">Saturday, December 12</div>
       </div>
@@ -200,7 +212,7 @@
     </div>
 
     <div class="drawer-foot">
-      <a href="../settings/index.html" class="panel-link">Manage more settings →</a>
+      <a href="../settings/index.html" class="panel-link" id="moreSettingsLink">Manage more settings →</a>
     </div>
   </aside>
 

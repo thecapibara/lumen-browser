@@ -23,6 +23,20 @@ html[data-theme="light"] {
   --accent-ink: #FFFFFF;
 }
 
+html[data-accent="amber"] { --accent: #F5A623; --accent-ink: #111216; }
+html[data-accent="indigo"] { --accent: #818CF8; --accent-ink: #0F101A; }
+html[data-accent="emerald"] { --accent: #34D399; --accent-ink: #0B1914; }
+html[data-accent="rose"] { --accent: #FB7185; --accent-ink: #1A0B0F; }
+html[data-accent="cyan"] { --accent: #38BDF8; --accent-ink: #0A161F; }
+html[data-accent="mono"] { --accent: #E5E7EB; --accent-ink: #111216; }
+
+html[data-theme="light"][data-accent="amber"] { --accent: #C97A0A; --accent-ink: #FFFFFF; }
+html[data-theme="light"][data-accent="indigo"] { --accent: #4F46E5; --accent-ink: #FFFFFF; }
+html[data-theme="light"][data-accent="emerald"] { --accent: #059669; --accent-ink: #FFFFFF; }
+html[data-theme="light"][data-accent="rose"] { --accent: #E11D48; --accent-ink: #FFFFFF; }
+html[data-theme="light"][data-accent="cyan"] { --accent: #0284C7; --accent-ink: #FFFFFF; }
+html[data-theme="light"][data-accent="mono"] { --accent: #18191F; --accent-ink: #FFFFFF; }
+
 * {
   box-sizing: border-box;
 }
