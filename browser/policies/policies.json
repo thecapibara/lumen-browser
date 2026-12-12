@@ -6,6 +6,14 @@
     "DisableFeedbackCommands": true,
     "DontCheckDefaultBrowser": true,
     "NoDefaultBookmarks": true,
+    "SkipTermsOfUse": true,
+    "OverrideFirstRunPage": "",
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false
+    },
     "FirefoxHome": {
       "Search": true,
       "TopSites": false,

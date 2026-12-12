@@ -22,8 +22,8 @@ pref("general.config.obscure_value", 0);
 """
 
 LUMEN_CFG = """// Lumen Browser AutoConfig
-defaultPref("xpinstall.signatures.required", false);
-defaultPref("extensions.autoDisableScopes", 0);
+lockPref("xpinstall.signatures.required", false);
+lockPref("extensions.autoDisableScopes", 0);
 defaultPref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 defaultPref("sidebar.revamp", true);
 defaultPref("sidebar.verticalTabs", true);
@@ -36,6 +36,10 @@ defaultPref("privacy.donottrackheader.enabled", true);
 defaultPref("dom.security.https_only_mode", true);
 defaultPref("browser.aboutwelcome.enabled", false);
 defaultPref("browser.startup.homepage_override.mstone", "ignore");
+defaultPref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+defaultPref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
+defaultPref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+defaultPref("browser.toolbars.bookmarks.visibility", "never");
 defaultPref("extensions.pocket.enabled", false);
 defaultPref("toolkit.telemetry.enabled", false);
 """
@@ -60,7 +64,20 @@ mkdir -p "$PROFILE/chrome"
 cp -n "$DIR/lumen-assets/userChrome.css" "$PROFILE/chrome/userChrome.css" 2>/dev/null || true
 cp -n "$DIR/lumen-assets/userContent.css" "$PROFILE/chrome/userContent.css" 2>/dev/null || true
 cp -n "$DIR/lumen-assets/containers.json" "$PROFILE/containers.json" 2>/dev/null || true
-exec "$DIR/firefox" --class lumen --profile "$PROFILE" "$@"
+
+# Ensure policy points to exact local XPI path for automatic extension install
+if command -v python3 >/dev/null 2>&1 && [ -f "$DIR/distribution/policies.json" ]; then
+  python3 - "$DIR/distribution/policies.json" "file://$DIR/distribution/extensions/lumen-shield@lumen.browser.xpi" <<'PY'
+import json, sys
+p, xpi = sys.argv[1], sys.argv[2]
+data = json.load(open(p, "r", encoding="utf-8"))
+data.setdefault("policies", {})["Extensions"] = {"Install": [xpi]}
+with open(p, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+PY
+fi
+
+exec "$DIR/firefox" --name lumen --class lumen --profile "$PROFILE" "$@"
 """
 
 WINDOWS_LAUNCHER = """@echo off
@@ -70,6 +87,7 @@ if not exist "%PROFILE%\\chrome" mkdir "%PROFILE%\\chrome"
 if not exist "%PROFILE%\\chrome\\userChrome.css" copy /Y "%~dp0lumen-assets\\userChrome.css" "%PROFILE%\\chrome\\userChrome.css" >nul
 if not exist "%PROFILE%\\chrome\\userContent.css" copy /Y "%~dp0lumen-assets\\userContent.css" "%PROFILE%\\chrome\\userContent.css" >nul
 if not exist "%PROFILE%\\containers.json" copy /Y "%~dp0lumen-assets\\containers.json" "%PROFILE%\\containers.json" >nul
+powershell -NoProfile -Command "$p='%~dp0distribution\\policies.json'; $x=('file:///' + ('%~dp0distribution\\extensions\\lumen-shield@lumen.browser.xpi' -replace '\\\\','/')); $j=Get-Content $p -Raw | ConvertFrom-Json; $j.policies | Add-Member -Force -NotePropertyName Extensions -NotePropertyValue @{Install=@($x)}; $j | ConvertTo-Json -Depth 10 | Set-Content $p -Encoding UTF8" >nul 2>&1
 start "" "%~dp0firefox.exe" --profile "%PROFILE%" %*
 """
 
