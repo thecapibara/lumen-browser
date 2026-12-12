@@ -458,6 +458,8 @@ def patch_mascot_svgs(root: Path, engine: Path) -> int:
         ("toolkit/themes/shared/illustrations/kit-in-circle.svg", emotions / "firefly_thinking.png", 128),
         ("toolkit/themes/shared/illustrations/kit-sympathetic.svg", emotions / "firefly_sad.png", 128),
         ("toolkit/themes/shared/illustrations/no-connection.svg", emotions / "firefly_sad.png", 200),
+        ("toolkit/themes/shared/illustrations/security-error.svg", emotions / "firefly_shield.png", 200),
+        ("toolkit/themes/shared/illustrations/error-malformed-url.svg", emotions / "firefly_surprised.png", 200),
         ("browser/themes/shared/preferences/fox-ai.svg", emotions / "firefly_thinking.png", 128),
         ("browser/themes/shared/privatebrowsing/kit-pbw.svg", emotions / "firefly_covering_eyes.png", 160),
         ("browser/themes/shared/privatebrowsing/fox-tail.svg", emotions / "firefly_covering_eyes.png", 128),
