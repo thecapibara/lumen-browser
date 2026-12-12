@@ -457,6 +457,7 @@ def patch_mascot_svgs(root: Path, engine: Path) -> int:
         ("toolkit/themes/shared/illustrations/kit-holding-lock.svg", emotions / "firefly_shield.png", 128),
         ("toolkit/themes/shared/illustrations/kit-in-circle.svg", emotions / "firefly_thinking.png", 128),
         ("toolkit/themes/shared/illustrations/kit-sympathetic.svg", emotions / "firefly_sad.png", 128),
+        ("toolkit/themes/shared/illustrations/no-connection.svg", emotions / "firefly_sad.png", 200),
         ("browser/themes/shared/preferences/fox-ai.svg", emotions / "firefly_thinking.png", 128),
         ("browser/themes/shared/privatebrowsing/kit-pbw.svg", emotions / "firefly_covering_eyes.png", 160),
         ("browser/themes/shared/privatebrowsing/fox-tail.svg", emotions / "firefly_covering_eyes.png", 128),
@@ -491,79 +492,18 @@ def install_distribution_policies(root: Path, engine: Path) -> None:
 
 
 def patch_neterror_game(engine: Path) -> None:
-    path = engine / "browser" / "base" / "content" / "aboutNetErrorAppConfig.mjs"
+    path = engine / "toolkit" / "content" / "aboutNetError.html"
     if not path.is_file():
         return
     text = path.read_text(encoding="utf-8")
-    begin = "/* --- LUMEN-NETERROR-BEGIN --- */"
-    end = "/* --- LUMEN-NETERROR-END --- */"
-    block = """(() => {
-  if (typeof document === "undefined" || typeof window === "undefined") return;
-  const setup = () => {
-    const uri = document.documentURI || "";
-    if (!/[?&]e=(?:netOffline|dnsNotFound|connectionFailure|netTimeout)\\b/.test(uri)) return;
-    if (document.getElementById("lumen-offline-game-btn")) return;
-
-    const btn = document.createElement("button");
-    btn.id = "lumen-offline-game-btn";
-    btn.type = "button";
-    btn.textContent = "Play Firefly Night Flight (Space)";
-    btn.style.cssText = [
-      "position: fixed",
-      "bottom: 28px",
-      "left: 50%",
-      "transform: translateX(-50%)",
-      "z-index: 9999",
-      "padding: 10px 18px",
-      "border-radius: 999px",
-      "border: none",
-      "background: #F5A623",
-      "color: #14161B",
-      "font-weight: 700",
-      "font-size: 13px",
-      "cursor: pointer",
-      "box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35)",
-    ].join("; ");
-
-    const launchGame = () => {
-      if (document.getElementById("lumen-offline-frame")) return;
-      const frame = document.createElement("iframe");
-      frame.id = "lumen-offline-frame";
-      frame.src = "chrome://browser/content/lumen/offline/index.html";
-      frame.style.cssText =
-        "position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; z-index: 99999; background: #0E0F12;";
-      document.body.appendChild(frame);
-      frame.focus();
-    };
-
-    btn.addEventListener("click", launchGame);
-    window.addEventListener("keydown", (e) => {
-      if (e.code === "Escape") {
-        document.getElementById("lumen-offline-frame")?.remove();
-        return;
-      }
-      if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
-        e.preventDefault();
-        launchGame();
-      }
-    });
-
-    (document.body || document.documentElement).appendChild(btn);
-  };
-
-  if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", setup, { once: true });
-  } else {
-    setup();
-  }
-})();"""
-    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
-    full_block = f"{begin}\n{block}\n{end}"
-    if pattern.search(text):
-        text = pattern.sub(lambda _: full_block, text, count=1)
-    else:
-        text = text.rstrip() + "\n\n" + full_block + "\n"
-    path.write_text(text, encoding="utf-8")
+    begin = "    <!-- LUMEN-NETERROR-BEGIN -->"
+    end = "    <!-- LUMEN-NETERROR-END -->"
+    block = """    <link rel="stylesheet" href="chrome://browser/content/lumen/chrome/lumen-neterror.css" />
+    <script src="chrome://browser/content/lumen/chrome/lumen-neterror.js"></script>"""
+    path.write_text(
+        upsert_marker_block(text, begin, end, block, "  </head>", before=True),
+        encoding="utf-8",
+    )
 
 
 def main() -> int:

@@ -1,0 +1,32 @@
+.lumen-offline-btn {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: none;
+  background: #F5A623;
+  color: #14161B;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.lumen-offline-btn:hover {
+  filter: brightness(1.06);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+.lumen-offline-frame {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  z-index: 99999;
+  background: #0E0F12;
+}
