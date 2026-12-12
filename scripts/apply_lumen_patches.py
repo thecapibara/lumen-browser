@@ -585,6 +585,17 @@ def patch_about_dialog(engine: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def patch_brandings_ftl(engine: Path) -> None:
+    path = engine / "toolkit" / "locales" / "en-US" / "toolkit" / "branding" / "brandings.ftl"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("-firefoxview-brand-name = Firefox View", "-firefoxview-brand-name = Lumen View")
+    text = text.replace("-firefox-home-brand-name = Firefox Home", "-firefox-home-brand-name = Lumen Home")
+    text = text.replace("-firefox-suggest-brand-name = Firefox Suggest", "-firefox-suggest-brand-name = Lumen Suggest")
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--engine", default="engine/firefox")
@@ -610,6 +621,7 @@ def main() -> int:
     mascots_replaced = patch_mascot_svgs(root, engine)
     patch_neterror_game(engine)
     patch_about_dialog(engine)
+    patch_brandings_ftl(engine)
     install_distribution_policies(root, engine)
 
     print(
