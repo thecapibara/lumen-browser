@@ -24,6 +24,24 @@
     // Already registered in this parent process.
   }
 
+  try {
+    ChromeUtils.registerWindowActor("LumenYouTubeShield", {
+      child: {
+        esModuleURI: "resource:///actors/LumenYouTubeShieldChild.sys.mjs",
+        events: {
+          DOMContentLoaded: {},
+        },
+      },
+      matches: [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://music.youtube.com/*",
+      ],
+    });
+  } catch (_) {
+    // Already registered in this parent process.
+  }
+
   const lazy = {};
   ChromeUtils.defineESModuleGetters(lazy, {
     ContentBlockingAllowList:

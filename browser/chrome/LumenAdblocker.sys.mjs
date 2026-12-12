@@ -92,6 +92,7 @@ const BLOCKED_DOMAINS = new Set([
 ]);
 
 const AD_PATH_RE = /(?:^|\/)(?:pagead|adserver|adsystem|bannerads|popunder|prebid)\b/i;
+const YT_AD_PATH_RE = /\/(?:pagead\/|api\/stats\/ads|ptracking|get_midroll_info|youtubei\/v1\/log_event)/i;
 const SCRIPTS_PREF = "lumen.shield.blockScriptsHosts";
 
 function normalizeHost(host) {
@@ -193,6 +194,15 @@ class LumenAdblockerImpl {
     }
 
     if (!Services.prefs.getBoolPref("lumen.shield.adblock.enabled", true)) return;
+
+    if (
+      (reqHost === "youtube.com" || reqHost.endsWith(".youtube.com")) &&
+      YT_AD_PATH_RE.test(reqURI.pathQueryRef)
+    ) {
+      channel.cancel(Cr.NS_ERROR_ABORT);
+      this.#incrementCount(browserId);
+      return;
+    }
 
     const isThirdParty =
       reqHost !== pageHost &&

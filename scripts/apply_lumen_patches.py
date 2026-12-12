@@ -59,7 +59,7 @@ def copy_lumen_tree(root: Path, engine: Path) -> list[str]:
 
     # Copy JSWindowActors into browser/actors/
     actors_dst = engine / "browser" / "actors"
-    for actor in ("LumenBridgeParent.sys.mjs", "LumenBridgeChild.sys.mjs"):
+    for actor in ("LumenBridgeParent.sys.mjs", "LumenBridgeChild.sys.mjs", "LumenYouTubeShieldChild.sys.mjs"):
         shutil.copy2(root / "browser" / "chrome" / actor, actors_dst / actor)
 
     rel_files = sorted(
@@ -77,16 +77,15 @@ def patch_actors_mozbuild(engine: Path) -> None:
     path = engine / "browser" / "actors" / "moz.build"
     text = path.read_text(encoding="utf-8")
     anchor = '    "LinkHandlerParent.sys.mjs",'
-    if "LumenBridgeChild.sys.mjs" in text:
-        return
     if anchor not in text:
         raise RuntimeError(f"Anchor not found in {path}")
-    insert = (
-        f"{anchor}\n"
-        '    "LumenBridgeChild.sys.mjs",\n'
-        '    "LumenBridgeParent.sys.mjs",'
-    )
-    path.write_text(text.replace(anchor, insert, 1), encoding="utf-8")
+    prev = anchor
+    for actor in ("LumenBridgeChild.sys.mjs", "LumenBridgeParent.sys.mjs", "LumenYouTubeShieldChild.sys.mjs"):
+        entry = f'    "{actor}",'
+        if entry not in text:
+            text = text.replace(prev, f"{prev}\n{entry}", 1)
+        prev = entry
+    path.write_text(text, encoding="utf-8")
 
 
 def patch_base_jar(engine: Path, rel_files: list[str]) -> None:
