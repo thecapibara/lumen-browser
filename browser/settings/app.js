@@ -249,17 +249,14 @@
     });
   }
 
-  const copyApplyBtn = document.getElementById("copyApplyBtn");
-  if (copyApplyBtn) {
-    copyApplyBtn.addEventListener("click", async () => {
-      const cmd = `cargo run --manifest-path core/Cargo.toml -p lumen-cli -- apply --layout ${ob.layout} --theme ${ob.theme} --shield ${ob.shield} --firefly ${ob.firefly}`;
-      try {
-        await navigator.clipboard.writeText(cmd);
-        copyApplyBtn.textContent = "Copied!";
-        setTimeout(() => {
-          copyApplyBtn.textContent = "Copy CLI command";
-        }, 1500);
-      } catch (_) {}
+  const openFullPrefsBtn = document.getElementById("openFullPrefsBtn");
+  if (openFullPrefsBtn) {
+    openFullPrefsBtn.addEventListener("click", () => {
+      if (window.LumenNative) {
+        window.LumenNative.openUrl("about:preferences", "tab");
+      } else {
+        window.location.href = "../newtab/index.html";
+      }
     });
   }
 

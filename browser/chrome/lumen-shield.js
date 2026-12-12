@@ -214,7 +214,7 @@
     if (settingsBtn) {
       settingsBtn.addEventListener("click", () => {
         panel.hidePopup();
-        openTrustedLinkIn("chrome://browser/content/lumen/settings/index.html", "tab");
+        openTrustedLinkIn("about:preferences#privacy", "tab");
       });
     }
 

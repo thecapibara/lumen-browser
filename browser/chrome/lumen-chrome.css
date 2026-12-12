@@ -17,11 +17,24 @@
   --toolbox-non-lwt-bgcolor: var(--lumen-bg) !important;
   --tab-selected-bgcolor: var(--lumen-surface) !important;
   --urlbar-box-bgcolor: var(--lumen-surface) !important;
+  --toolbar-field-background-color: #1C1F27 !important;
+  --toolbar-field-color: #F3F1EC !important;
+  --toolbar-field-border-color: rgba(255, 255, 255, 0.14) !important;
+  --toolbar-field-focus-background-color: #1A1D25 !important;
+  --toolbar-field-focus-color: #F3F1EC !important;
+  --toolbar-field-border-color-focus: #F5A623 !important;
+  --toolbar-field-focus-border-color: #F5A623 !important;
+  --focus-outline-color: #F5A623 !important;
+  --urlbar-background-color: #1C1F27 !important;
+  --urlbar-background-color-focus: #1A1D25 !important;
+  --arrowpanel-background: #181B22 !important;
+  --arrowpanel-color: #F3F1EC !important;
+  --arrowpanel-border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --lumen-bg: #F7F5F0;
+    --lumen-bg: #F3F0EA;
     --lumen-surface: #FFFFFF;
     --lumen-surface-hover: #ECE8DF;
     --lumen-border: rgba(18, 19, 24, 0.10);
@@ -29,6 +42,19 @@
     --lumen-text-muted: #606470;
     --lumen-accent: #C97A0A;
     --lumen-accent-glow: rgba(201, 122, 10, 0.14);
+    --toolbar-field-background-color: #FFFFFF !important;
+    --toolbar-field-color: #16171B !important;
+    --toolbar-field-border-color: rgba(18, 19, 24, 0.16) !important;
+    --toolbar-field-focus-background-color: #FFFFFF !important;
+    --toolbar-field-focus-color: #16171B !important;
+    --toolbar-field-border-color-focus: #C97A0A !important;
+    --toolbar-field-focus-border-color: #C97A0A !important;
+    --focus-outline-color: #C97A0A !important;
+    --urlbar-background-color: #FFFFFF !important;
+    --urlbar-background-color-focus: #FFFFFF !important;
+    --arrowpanel-background: #FFFFFF !important;
+    --arrowpanel-color: #16171B !important;
+    --arrowpanel-border-color: rgba(18, 19, 24, 0.14) !important;
   }
 }
 
@@ -44,15 +70,22 @@ sidebar-main,
   border-color: var(--lumen-border) !important;
 }
 
-#urlbar-background {
-  background-color: var(--lumen-surface) !important;
-  border: 1px solid var(--lumen-border) !important;
+#urlbar > .urlbar-background {
+  background-color: var(--toolbar-field-background-color) !important;
+  border: 1px solid var(--toolbar-field-border-color) !important;
   border-radius: var(--lumen-radius) !important;
 }
 
-#urlbar[focused="true"] > #urlbar-background {
+#urlbar:hover:not([focused="true"], [open]) > .urlbar-background {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+#urlbar[focused="true"] > .urlbar-background,
+#urlbar[open] > .urlbar-background {
+  background-color: var(--toolbar-field-focus-background-color) !important;
   border-color: var(--lumen-accent) !important;
   box-shadow: 0 0 0 2px var(--lumen-accent-glow) !important;
+  outline: none !important;
 }
 
 .tabbrowser-tab .tab-background {

@@ -354,7 +354,11 @@ pref("privacy.userContext.ui.enabled", true);
 pref("browser.profiles.enabled", true);
 pref("browser.contentblocking.category", "strict");
 pref("privacy.donottrackheader.enabled", true);
-pref("dom.security.https_only_mode", true);"""
+pref("dom.security.https_only_mode", true);
+pref("browser.urlbar.suggest.trending", false);
+pref("browser.urlbar.quicksuggest.enabled", false);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
+pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):
