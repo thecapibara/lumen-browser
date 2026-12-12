@@ -477,6 +477,16 @@ def patch_mascot_svgs(root: Path, engine: Path) -> int:
     return replaced
 
 
+def install_distribution_policies(root: Path, engine: Path) -> None:
+    src = root / "browser" / "policies" / "policies.json"
+    dist_bin = engine / "obj-lumen-linux" / "dist" / "bin"
+    if not src.is_file() or not dist_bin.is_dir():
+        return
+    dst_dir = dist_bin / "distribution"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst_dir / "policies.json")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--engine", default="engine/firefox")
@@ -500,6 +510,7 @@ def main() -> int:
     patch_branding_prefs(engine)
     patch_design_system_tokens(engine)
     mascots_replaced = patch_mascot_svgs(root, engine)
+    install_distribution_policies(root, engine)
 
     print(
         f"Lumen native patches applied ({len(rel_files)} chrome/UI files packaged, "

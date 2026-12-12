@@ -30,6 +30,7 @@ const YT_AD_CSS = `
 export class LumenYouTubeShieldChild extends JSWindowActorChild {
   #observer = null;
   #scheduled = false;
+  #sheetLoaded = false;
 
   handleEvent(event) {
     if (event.type !== "DOMContentLoaded") return;
@@ -39,11 +40,14 @@ export class LumenYouTubeShieldChild extends JSWindowActorChild {
     const win = this.contentWindow;
     if (!doc || !win || win !== win.top) return;
 
-    if (!doc.getElementById("lumen-yt-shield")) {
-      const style = doc.createElement("style");
-      style.id = "lumen-yt-shield";
-      style.textContent = YT_AD_CSS;
-      (doc.head || doc.documentElement).appendChild(style);
+    if (!this.#sheetLoaded) {
+      try {
+        win.windowUtils.loadSheetUsingURIString(
+          "data:text/css;charset=utf-8," + encodeURIComponent(YT_AD_CSS),
+          win.windowUtils.USER_SHEET
+        );
+        this.#sheetLoaded = true;
+      } catch (_) {}
     }
 
     const sweepAds = () => {
