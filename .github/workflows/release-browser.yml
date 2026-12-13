@@ -12,6 +12,7 @@ permissions:
 jobs:
   build-linux-browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +82,7 @@ jobs:
 
   build-windows-browser:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -114,19 +116,28 @@ jobs:
       - name: Assemble Windows Inno Setup installer & portable zip
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
           if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.4.0-dev' }
           New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
           $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Select-Object -First 1
-          Expand-Archive -Path $zipPkg.FullName -DestinationPath dist/lumen-win-raw -Force
+          if (-not $zipPkg) { throw "No packaged firefox-*.zip found in engine/firefox/obj-lumen-win/dist/" }
+          Write-Host "Extracting $($zipPkg.Name)..."
+          7z x -y "$($zipPkg.FullName)" "-odist\lumen-win-raw" | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $inner = Get-ChildItem dist/lumen-win-raw -Directory | Select-Object -First 1
           Copy-Item "$($inner.FullName)/*" dist/lumen-browser-win -Recurse -Force
+          Write-Host "Copying distribution policies and downloading uBlock Origin..."
           Copy-Item browser/policies/policies.json dist/lumen-browser-win/distribution/policies.json
-          Invoke-WebRequest -Uri "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" `
-            -OutFile dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi
-          Compress-Archive -Path dist/lumen-browser-win/* -DestinationPath dist/lumen-browser-windows-x86_64.zip -Force
+          curl.exe -fsSL --retry 3 --max-time 60 "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -o dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Creating portable zip..."
+          7z a -tzip -mx=5 dist\lumen-browser-windows-x86_64.zip .\dist\lumen-browser-win\* | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          Write-Host "Running Inno Setup compiler ($iscc)..."
           & $iscc "/DAppVersion=$ver" "/DSourceDir=..\..\dist\lumen-browser-win" installer/windows/lumen.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
