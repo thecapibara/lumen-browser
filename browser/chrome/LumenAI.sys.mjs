@@ -50,7 +50,7 @@ export const LumenAI = {
       if (!res.ok) throw await readHttpError(res, "Gemini");
       const data = await res.json();
       const nonChatRe =
-        /(tts|image|imagen|veo|lyria|audio|live|embedding|aqa|robotics|computer-use|bison|gecko|learnlm)/i;
+        /(tts|image|imagen|veo|lyria|audio|live|embedding|aqa|robotics|computer-use|bison|gecko|learnlm|transcribe)/i;
       const models = (data.models || [])
         .filter(
           (m) =>

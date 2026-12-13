@@ -397,15 +397,18 @@ html, body {
 .ai-model-list {
   max-height: 210px;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: block;
 }
 
 .ai-model-opt {
+  display: block;
   width: 100%;
+  flex-shrink: 0;
+  min-height: 30px;
+  line-height: 1.4;
   text-align: left;
   padding: 6px 8px;
+  margin-bottom: 2px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -504,6 +507,41 @@ html, body {
   border-radius: 2px;
   background: var(--ai-accent);
   animation: ai-cursor 0.8s steps(2, start) infinite;
+}
+
+.ai-msg.assistant {
+  white-space: normal;
+}
+
+.ai-msg.assistant p {
+  margin: 0 0 8px;
+}
+
+.ai-msg.assistant p:last-child {
+  margin-bottom: 0;
+}
+
+.ai-msg.assistant ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.ai-msg.assistant li {
+  margin: 3px 0;
+}
+
+.ai-msg.assistant code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--ai-surface-2);
+}
+
+.ai-msg.assistant h3,
+.ai-msg.assistant h4 {
+  margin: 8px 0 4px;
+  font-size: 13.5px;
 }
 
 @keyframes ai-cursor {

@@ -12,6 +12,7 @@
         esModuleURI: "resource:///actors/LumenPageContextChild.sys.mjs",
       },
       matches: ["http://*/*", "https://*/*"],
+      safeForUntrustedWebProcess: true,
     });
   } catch (_) {
     // Already registered.
@@ -465,6 +466,23 @@
       try { Services.obs.removeObserver(cmdObs, "lumen-command"); } catch (_) {}
     }, { once: true });
 
+    async function getPageContext() {
+      const browser = gBrowser?.selectedBrowser;
+      const uri = gBrowser?.currentURI;
+      if (!browser || !uri || (!uri.schemeIs("http") && !uri.schemeIs("https"))) {
+        return null;
+      }
+      try {
+        const actor = browser.browsingContext?.currentWindowGlobal?.getActor("LumenPageContext");
+        if (actor) {
+          return await actor.sendQuery("LumenAI:GetPageContext");
+        }
+      } catch (err) {
+        console.error("LumenPageContext failed:", err);
+      }
+      return null;
+    }
+
     window.LumenFeatures = {
       toggleAISidebar,
       switchWorkspace,
@@ -472,6 +490,7 @@
       toggleSplitView,
       startFocus,
       stopFocus,
+      getPageContext,
     };
   }
 

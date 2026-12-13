@@ -132,6 +132,10 @@
     const uri = parentWin?.gBrowser?.currentURI;
     if (!browser || !uri || (!uri.schemeIs("http") && !uri.schemeIs("https"))) return null;
     try {
+      if (typeof parentWin?.LumenFeatures?.getPageContext === "function") {
+        const ctx = await parentWin.LumenFeatures.getPageContext();
+        if (ctx) return ctx;
+      }
       const actor = browser.browsingContext?.currentWindowGlobal?.getActor("LumenPageContext");
       if (actor) {
         const ctx = await actor.sendQuery("LumenAI:GetPageContext");
@@ -145,6 +149,51 @@
       selection: "",
       text: "",
     };
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderMarkdown(md) {
+    const safe = escapeHtml(md || "");
+    const lines = safe.split("\n");
+    const out = [];
+    let inList = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^[\*\-]\s+/.test(trimmed)) {
+        if (!inList) {
+          out.push("<ul>");
+          inList = true;
+        }
+        out.push(`<li>${formatInline(trimmed.replace(/^[\*\-]\s+/, ""))}</li>`);
+      } else {
+        if (inList) {
+          out.push("</ul>");
+          inList = false;
+        }
+        if (/^###\s+/.test(trimmed)) {
+          out.push(`<h4>${formatInline(trimmed.replace(/^###\s+/, ""))}</h4>`);
+        } else if (/^##\s+/.test(trimmed)) {
+          out.push(`<h3>${formatInline(trimmed.replace(/^##\s+/, ""))}</h3>`);
+        } else if (trimmed) {
+          out.push(`<p>${formatInline(trimmed)}</p>`);
+        }
+      }
+    }
+    if (inList) out.push("</ul>");
+    return out.join("");
+  }
+
+  function formatInline(text) {
+    return text
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   }
 
   function setSelectedModel(id) {
@@ -331,7 +380,7 @@
             setStatus(true, "writing", "Writing response...");
           }
           reply += chunk;
-          assistantBubble.textContent = reply;
+          assistantBubble.innerHTML = renderMarkdown(reply);
           messagesEl.scrollTop = messagesEl.scrollHeight;
         },
         activeAbort.signal
