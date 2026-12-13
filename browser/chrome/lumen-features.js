@@ -30,6 +30,91 @@
   let focusTimer = null;
   let duskTimer = null;
   let workspaceContextMap = new Map();
+  let procInfoCache = null;
+  let procInfoCacheAt = 0;
+  let hoveredTab = null;
+
+  async function getCachedProcInfo() {
+    const now = Date.now();
+    if (procInfoCache && now - procInfoCacheAt < 3000) return procInfoCache;
+    try {
+      procInfoCache = await ChromeUtils.requestProcInfo();
+      procInfoCacheAt = Date.now();
+      return procInfoCache;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatMemoryBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    const mb = bytes / (1024 * 1024);
+    if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+    return `${Math.round(mb)} MB`;
+  }
+
+  async function updateTabMemoryLabel(tab) {
+    const panel = document.getElementById("tab-preview-panel");
+    if (!panel || !tab) return;
+    let memEl = document.getElementById("lumen-tab-memory");
+    if (!memEl) {
+      const uriEl = panel.querySelector(".tab-preview-uri");
+      if (!uriEl) return;
+      memEl = document.createElement("div");
+      memEl.id = "lumen-tab-memory";
+      memEl.className = "lumen-tab-memory";
+      uriEl.insertAdjacentElement("afterend", memEl);
+    }
+
+    if (tab.hasAttribute("pending")) {
+      memEl.textContent = "Memory usage: Inactive";
+      memEl.classList.remove("is-high");
+      memEl.hidden = false;
+      return;
+    }
+
+    const browser = tab.linkedBrowser;
+    const osPid =
+      browser?.frameLoader?.remoteTab?.osPid ||
+      browser?.browsingContext?.currentWindowGlobal?.osPid ||
+      0;
+
+    const info = await getCachedProcInfo();
+    if (!info) {
+      memEl.hidden = true;
+      return;
+    }
+
+    let bytes = 0;
+    if (osPid && info.pid === osPid) {
+      bytes = info.memory || 0;
+    } else if (osPid && Array.isArray(info.children)) {
+      const proc = info.children.find((p) => p.pid === osPid);
+      if (proc) bytes = proc.memory || 0;
+    }
+
+    const formatted = formatMemoryBytes(bytes);
+    if (!formatted) {
+      memEl.hidden = true;
+      return;
+    }
+    memEl.textContent = `Memory usage: ${formatted}`;
+    memEl.classList.toggle("is-high", bytes >= 500 * 1024 * 1024);
+    memEl.hidden = false;
+  }
+
+  function initTabMemoryPreview() {
+    gBrowser?.tabContainer?.addEventListener("mouseover", (e) => {
+      const tab = e.target?.closest?.("tab");
+      if (tab) {
+        hoveredTab = tab;
+        updateTabMemoryLabel(tab);
+      }
+    });
+    document.getElementById("tab-preview-panel")?.addEventListener("popupshowing", () => {
+      if (hoveredTab) updateTabMemoryLabel(hoveredTab);
+    });
+  }
 
   function resolveWorkspaceContainers() {
     workspaceContextMap = new Map();
@@ -306,6 +391,7 @@
 
   function initLumenFeatures() {
     initWorkspacesUI();
+    initTabMemoryPreview();
     syncAIButtonVisibility();
     applyCompactMode(Services.prefs.getBoolPref("lumen.compactMode", false));
     updateFocusUI();
