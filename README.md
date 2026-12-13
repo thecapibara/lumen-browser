@@ -40,10 +40,13 @@
 - **Quiet Firefly Companion & Offline Mini-Game**:
   - Animated `<firefly-mascot>` Web Component that stays out of your way on normal sites, covers its eyes in **Private Browsing** (`browser/private/`), and powers **Firefly Night Flight** on offline `about:neterror` pages (`browser/offline/`).
   - Full WebExtension compatibility (Manifest V2 + V3) and Mozilla Container Workspaces (`Personal`, `Work`, `Dev`, `Shopping`).
+- **Productivity & Optional Modular AI (`v0.5.0-beta`)**:
+  - **Optional Lumen AI Sidebar** (`browser/ai/`, disabled by default, zero telemetry): live API model discovery for **Ollama (Local)**, **Google Gemini**, **OpenRouter**, and OpenAI-compatible endpoints, active-tab context reading, Markdown streaming, and Firefly `reading` / `writing` animations.
+  - **Workspaces in Sidebar** (`Alt+1`..`Alt+4`), **Compact Mode** (`Ctrl+Shift+C`), **Split View**, **Focus / Quiet Mode**, **Tab Hover Memory Usage**, **Auto Dusk / Dawn Themes**, **JSON Settings Backup**, and **Quiet GitHub Update Checker**.
 
 ## Architecture
 
-- `browser/` — Native chrome overlays & actors (`chrome/`), UI pages (`newtab/`, `onboarding/`, `private/`, `offline/`), branding assets (`assets/`, `branding/lumen/`), `policies/policies.json`, `config/lumen.js`, and `mozconfig.*`.
+- `browser/` — Native chrome overlays & actors (`chrome/`), UI pages (`newtab/`, `onboarding/`, `private/`, `offline/`, `ai/`), branding assets (`assets/`, `branding/lumen/`), `policies/policies.json`, `config/lumen.js`, and `mozconfig.*`.
 - `core/` — Rust workspace (`adblock-rust` `0.13` wrapper in `lumen-shield`, profile & container provisioning in `lumen-core`, loopback + Ollama companion in `lumen-companion`, and `lumen-cli`).
 - `scripts/` — `apply_lumen_branding.py`, `apply_lumen_patches.py`, `update_filters.py`, `install_linux.py`.
 - `.github/workflows/` — Cross-platform CI (`ci.yml`) and native Firefox Artifact Build release workflow (`release-browser.yml`).
@@ -67,7 +70,7 @@ cd engine/firefox && ./mach build && ./mach package
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for the full plan for **`v0.5.0-beta`** and **`v1.0.0`**.
+See [ROADMAP.md](ROADMAP.md) for shipped **`v0.5.0-beta`** features and the path to **`v1.0.0`**.
 
 ## License
 

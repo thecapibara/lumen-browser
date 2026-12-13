@@ -51,7 +51,7 @@ jobs:
       - name: Assemble Linux installers (AppImage, deb, rpm, tar.xz)
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.4.0-dev"; fi
+          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.5.0-dev"; fi
           mkdir -p dist/lumen-browser/distribution/extensions
           tar -xJf engine/firefox/obj-lumen-linux/dist/firefox-*.tar.xz -C dist/lumen-browser --strip-components=1
           cp browser/policies/policies.json dist/lumen-browser/distribution/policies.json
@@ -118,7 +118,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
-          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.4.0-dev' }
+          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.5.0-dev' }
           New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
           $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Where-Object { $_.Name -match '^firefox-[^\\\/]+\.win64\.zip$' } | Select-Object -First 1
           if (-not $zipPkg) { throw "No packaged firefox-*.zip found in engine/firefox/obj-lumen-win/dist/" }
