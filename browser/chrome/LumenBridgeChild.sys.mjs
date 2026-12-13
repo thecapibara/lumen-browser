@@ -69,6 +69,55 @@ export class LumenBridgeChild extends JSWindowActorChild {
       { defineAs: "getTotalBlocked" }
     );
 
+    Cu.exportFunction(
+      (cmd, arg) => {
+        this.sendAsyncMessage("LumenBridge:RunCommand", {
+          cmd: String(cmd),
+          arg: arg === undefined ? null : arg,
+        });
+      },
+      api,
+      { defineAs: "runCommand" }
+    );
+
+    Cu.exportFunction(
+      () => {
+        const strPrefs = [
+          "lumen.ui.storage",
+          "lumen.shield.blockScriptsHosts",
+          "lumen.shield.forgetHosts",
+          "lumen.focus.blockedSites",
+          "lumen.workspace.active",
+          "lumen.ai.provider",
+          "lumen.ai.baseUrl",
+          "lumen.ai.model",
+        ];
+        const boolPrefs = [
+          "lumen.shield.adblock.enabled",
+          "lumen.theme.autoDuskDawn",
+          "lumen.updates.checkEnabled",
+          "lumen.compactMode",
+          "lumen.ai.enabled",
+          "lumen.ai.pageContext",
+          "lumen.ai.showMascot",
+        ];
+        const prefs = {};
+        strPrefs.forEach((p) => { prefs[p] = Services.prefs.getStringPref(p, ""); });
+        boolPrefs.forEach((p) => { prefs[p] = Services.prefs.getBoolPref(p, false); });
+        return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), prefs }, null, 2);
+      },
+      api,
+      { defineAs: "exportSettingsJson" }
+    );
+
+    Cu.exportFunction(
+      (jsonStr) => {
+        this.sendAsyncMessage("LumenBridge:ImportSettings", { json: String(jsonStr || "") });
+      },
+      api,
+      { defineAs: "importSettingsJson" }
+    );
+
     target.LumenNative = api;
   }
 }

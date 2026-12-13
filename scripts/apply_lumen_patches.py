@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-UI_SUBDIRS = ("newtab", "onboarding", "offline", "private")
+UI_SUBDIRS = ("newtab", "onboarding", "offline", "private", "ai")
 ASSET_SUBDIRS = ("assets", "chrome")
 
 
@@ -59,7 +59,12 @@ def copy_lumen_tree(root: Path, engine: Path) -> list[str]:
 
     # Copy JSWindowActors into browser/actors/
     actors_dst = engine / "browser" / "actors"
-    for actor in ("LumenBridgeParent.sys.mjs", "LumenBridgeChild.sys.mjs", "LumenYouTubeShieldChild.sys.mjs"):
+    for actor in (
+        "LumenBridgeParent.sys.mjs",
+        "LumenBridgeChild.sys.mjs",
+        "LumenPageContextChild.sys.mjs",
+        "LumenYouTubeShieldChild.sys.mjs",
+    ):
         shutil.copy2(root / "browser" / "chrome" / actor, actors_dst / actor)
 
     rel_files = sorted(
@@ -80,7 +85,12 @@ def patch_actors_mozbuild(engine: Path) -> None:
     if anchor not in text:
         raise RuntimeError(f"Anchor not found in {path}")
     prev = anchor
-    for actor in ("LumenBridgeChild.sys.mjs", "LumenBridgeParent.sys.mjs", "LumenYouTubeShieldChild.sys.mjs"):
+    for actor in (
+        "LumenBridgeChild.sys.mjs",
+        "LumenBridgeParent.sys.mjs",
+        "LumenPageContextChild.sys.mjs",
+        "LumenYouTubeShieldChild.sys.mjs",
+    ):
         entry = f'    "{actor}",'
         if entry not in text:
             text = text.replace(prev, f"{prev}\n{entry}", 1)
@@ -216,7 +226,10 @@ def patch_browser_main_js(engine: Path) -> None:
     text = path.read_text(encoding="utf-8")
     begin = "  /* LUMEN-SCRIPT-BEGIN */"
     end = "  /* LUMEN-SCRIPT-END */"
-    block = '  Services.scriptloader.loadSubScript("chrome://browser/content/lumen/chrome/lumen-shield.js", this);'
+    block = (
+        '  Services.scriptloader.loadSubScript("chrome://browser/content/lumen/chrome/lumen-shield.js", this);\n'
+        '  Services.scriptloader.loadSubScript("chrome://browser/content/lumen/chrome/lumen-features.js", this);'
+    )
     anchor = '  Services.scriptloader.loadSubScript("chrome://browser/content/browser-unified-extensions.js", this);'
     path.write_text(upsert_marker_block(text, begin, end, block, anchor), encoding="utf-8")
 
@@ -234,7 +247,152 @@ def patch_navigator_toolbox(engine: Path) -> None:
               <html:span id="lumen-shield-badge" hidden="hidden">0</html:span>
             </hbox>"""
     anchor = '            <hbox id="star-button-box"'
-    path.write_text(upsert_marker_block(text, begin, end, block, anchor, before=True), encoding="utf-8")
+    text = upsert_marker_block(text, begin, end, block, anchor, before=True)
+
+    tb_begin = "    <!-- LUMEN-TOOLBAR-BEGIN -->"
+    tb_end = "    <!-- LUMEN-TOOLBAR-END -->"
+    tb_block = """    <html:button type="button" id="lumen-update-pill" hidden="hidden">Update available</html:button>
+    <toolbarbutton id="lumen-focus-button"
+                   class="toolbarbutton-1 chromeclass-toolbar-additional"
+                   tooltiptext="Focus / Quiet Mode (25 min)">
+      <html:span id="lumen-focus-badge" hidden="hidden">25m</html:span>
+    </toolbarbutton>
+    <toolbarbutton id="lumen-ai-button"
+                   class="toolbarbutton-1 chromeclass-toolbar-additional"
+                   hidden="true"
+                   tooltiptext="Lumen AI Sidebar (Ctrl+Alt+A)"/>"""
+    tb_anchor = '    <toolbaritem id="PanelUI-button"'
+    path.write_text(upsert_marker_block(text, tb_begin, tb_end, tb_block, tb_anchor, before=True), encoding="utf-8")
+
+
+def patch_browser_box(engine: Path) -> None:
+    path = engine / "browser" / "base" / "content" / "browser-box.inc.xhtml"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    begin = "  <!-- LUMEN-AI-SIDEBAR-BEGIN -->"
+    end = "  <!-- LUMEN-AI-SIDEBAR-END -->"
+    block = """  <splitter id="lumen-ai-splitter" class="chromeclass-extrachrome sidebar-splitter" resizebefore="sibling" resizeafter="sibling" hidden="true"/>
+  <vbox id="lumen-ai-sidebar" collapsed="true" class="chromeclass-extrachrome">
+    <html:iframe id="lumen-ai-frame" src="chrome://browser/content/lumen/ai/index.html" flex="1"/>
+  </vbox>"""
+    anchor = "  </tabbox>"
+    path.write_text(upsert_marker_block(text, begin, end, block, anchor), encoding="utf-8")
+
+
+def patch_preferences_xhtml(engine: Path) -> None:
+    path = engine / "browser" / "components" / "preferences" / "preferences.xhtml"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+
+    # 1. Load lumen-preferences.js
+    s_begin = "  <!-- LUMEN-PREFS-SCRIPT-BEGIN -->"
+    s_end = "  <!-- LUMEN-PREFS-SCRIPT-END -->"
+    s_block = '  <script src="chrome://browser/content/lumen/chrome/lumen-preferences.js"></script>'
+    text = upsert_marker_block(text, s_begin, s_end, s_block, "</head>", before=True)
+
+    # 2. Category button in #categories
+    c_begin = "      <!-- LUMEN-PREFS-CAT-BEGIN -->"
+    c_end = "      <!-- LUMEN-PREFS-CAT-END -->"
+    c_block = """      <html:moz-page-nav-button id="category-lumen-ai"
+        view="paneLumenAI"
+        iconsrc="chrome://browser/content/lumen/chrome/lumen-ai-icon.svg">Lumen AI</html:moz-page-nav-button>"""
+    c_anchor = '      <html:moz-page-nav-button id="category-permissions-data"'
+    text = upsert_marker_block(text, c_begin, c_end, c_block, c_anchor, before=True)
+
+    # 3. Pane section inside #mainPrefPane
+    p_begin = "          <!-- LUMEN-PREFS-PANE-BEGIN -->"
+    p_end = "          <!-- LUMEN-PREFS-PANE-END -->"
+    p_block = """          <html:section id="lumenAIPane" data-category="paneLumenAI" hidden="true" style="display:flex;flex-direction:column;gap:14px;padding:8px 0 28px;max-width:680px;">
+            <html:h1 style="margin:0;font-size:22px;">Lumen AI &amp; Features</html:h1>
+            <html:p style="margin:0;opacity:0.75;font-size:13px;">Lumen AI is an optional modular sidebar. Disabled by default, zero telemetry, local Ollama or Bring-Your-Own-Key.</html:p>
+
+            <html:label style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:color-mix(in srgb,currentColor 5%,transparent);cursor:pointer;">
+              <html:div>
+                <html:div style="font-weight:700;font-size:14px;">Enable AI Engine</html:div>
+                <html:div style="font-size:12px;opacity:0.72;">Show the Lumen AI sparkle button and right-hand sidebar.</html:div>
+              </html:div>
+              <html:input type="checkbox" id="lumenAiEnabled" style="width:18px;height:18px;accent-color:#F5A623;"/>
+            </html:label>
+
+            <html:div id="lumenAiConfigBody" style="display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);">
+              <html:label style="display:flex;flex-direction:column;gap:5px;">
+                <html:span style="font-weight:600;font-size:13px;">AI Provider</html:span>
+                <html:select id="lumenAiProvider" style="padding:7px 10px;border-radius:8px;">
+                  <html:option value="ollama">Ollama (Local)</html:option>
+                  <html:option value="gemini">Google Gemini (BYOK)</html:option>
+                  <html:option value="openrouter">OpenRouter (BYOK)</html:option>
+                  <html:option value="openai">OpenAI-Compatible API</html:option>
+                </html:select>
+              </html:label>
+
+              <html:label id="lumenAiBaseUrlRow" style="display:flex;flex-direction:column;gap:5px;">
+                <html:span style="font-weight:600;font-size:13px;">Endpoint URL</html:span>
+                <html:input type="text" id="lumenAiBaseUrl" placeholder="http://localhost:11434" style="padding:7px 10px;border-radius:8px;"/>
+              </html:label>
+
+              <html:label id="lumenAiApiKeyRow" style="display:flex;flex-direction:column;gap:5px;">
+                <html:span style="font-weight:600;font-size:13px;">API Key (stored locally in your profile)</html:span>
+                <html:input type="password" id="lumenAiApiKey" placeholder="Paste your API key..." style="padding:7px 10px;border-radius:8px;"/>
+              </html:label>
+
+              <html:div style="display:flex;flex-direction:column;gap:6px;">
+                <html:span style="font-weight:600;font-size:13px;">Model (live from provider API)</html:span>
+                <html:div style="display:flex;gap:8px;">
+                  <html:select id="lumenAiModelSelect" style="flex:1;padding:7px 10px;border-radius:8px;">
+                    <html:option value="">Click Fetch Models...</html:option>
+                  </html:select>
+                  <html:button type="button" id="lumenAiFetchModels" style="padding:7px 12px;border-radius:8px;cursor:pointer;">Fetch Models</html:button>
+                </html:div>
+                <html:input type="text" id="lumenAiModelCustom" placeholder="Or type any model ID manually..." style="padding:7px 10px;border-radius:8px;"/>
+                <html:div id="lumenAiModelStatus" style="font-size:12px;opacity:0.75;"></html:div>
+              </html:div>
+
+              <html:label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <html:input type="checkbox" id="lumenAiPageContext"/>
+                <html:span>Allow reading active tab text when requested</html:span>
+              </html:label>
+
+              <html:label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <html:input type="checkbox" id="lumenAiShowMascot"/>
+                <html:span>Show Firefly mascot animations in AI sidebar</html:span>
+              </html:label>
+            </html:div>
+
+            <html:div style="display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);">
+              <html:h2 style="margin:0;font-size:15px;">Focus Mode, Themes &amp; Backup</html:h2>
+
+              <html:label style="display:flex;flex-direction:column;gap:5px;">
+                <html:span style="font-weight:600;font-size:13px;">Focus Mode blocked domains (comma or newline separated)</html:span>
+                <html:textarea id="lumenFocusSites" rows="2" style="padding:7px 10px;border-radius:8px;"></html:textarea>
+              </html:label>
+
+              <html:label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <html:input type="checkbox" id="lumenAutoDuskDawn"/>
+                <html:span>Auto Dusk / Dawn theme (Light 06:00–20:00, Dark 20:00–06:00)</html:span>
+              </html:label>
+
+              <html:div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <html:label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                  <html:input type="checkbox" id="lumenUpdatesEnabled"/>
+                  <html:span>Quiet GitHub Release update checker</html:span>
+                </html:label>
+                <html:button type="button" id="lumenCheckUpdatesNow" style="padding:6px 12px;border-radius:8px;cursor:pointer;">Check Now</html:button>
+              </html:div>
+              <html:div id="lumenUpdateStatus" style="font-size:12px;opacity:0.75;"></html:div>
+
+              <html:div style="display:flex;align-items:center;gap:8px;">
+                <html:button type="button" id="lumenExportBackup" style="padding:7px 12px;border-radius:8px;cursor:pointer;">Export Settings (JSON)</html:button>
+                <html:button type="button" id="lumenImportBackup" style="padding:7px 12px;border-radius:8px;cursor:pointer;">Import Settings (JSON)</html:button>
+                <html:input type="file" id="lumenImportFile" accept="application/json" hidden="hidden"/>
+              </html:div>
+              <html:div id="lumenBackupStatus" style="font-size:12px;opacity:0.75;"></html:div>
+            </html:div>
+          </html:section>"""
+    p_anchor = "#include main.inc.xhtml"
+    text = upsert_marker_block(text, p_begin, p_end, p_block, p_anchor)
+    path.write_text(text, encoding="utf-8")
 
 
 def patch_main_popupset(engine: Path) -> None:
@@ -396,7 +554,23 @@ pref("browser.preferences.moreFromMozilla", false);
 pref("lumen.shield.adblock.enabled", true);
 pref("lumen.shield.totalBlocked", 0);
 pref("lumen.shield.blockScriptsHosts", "[]");
-pref("lumen.shield.forgetHosts", "[]");"""
+pref("lumen.shield.forgetHosts", "[]");
+pref("lumen.app.version", "0.5.0-beta");
+pref("lumen.ai.enabled", false);
+pref("lumen.ai.provider", "ollama");
+pref("lumen.ai.baseUrl", "http://localhost:11434");
+pref("lumen.ai.apiKey", "");
+pref("lumen.ai.model", "");
+pref("lumen.ai.pageContext", true);
+pref("lumen.ai.showMascot", true);
+pref("lumen.workspace.active", "personal");
+pref("lumen.compactMode", false);
+pref("lumen.focus.until", "0");
+pref("lumen.focus.blockedSites", "youtube.com,reddit.com,x.com,twitter.com,instagram.com,tiktok.com");
+pref("lumen.theme.autoDuskDawn", false);
+pref("lumen.updates.checkEnabled", true);
+pref("lumen.updates.lastCheck", "0");
+pref("browser.tabs.splitView.enabled", true);"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):
@@ -618,6 +792,8 @@ def main() -> int:
     patch_browser_xhtml(engine)
     patch_browser_main_js(engine)
     patch_navigator_toolbox(engine)
+    patch_browser_box(engine)
+    patch_preferences_xhtml(engine)
     patch_main_popupset(engine)
     patch_branding_prefs(engine)
     patch_design_system_tokens(engine)

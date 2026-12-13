@@ -498,15 +498,57 @@
 
   document.querySelectorAll("[data-theme-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const nextTheme = btn.getAttribute("data-theme-pick");
-      if (nextTheme && nextTheme !== prefs.theme) {
-        prefs.theme = nextTheme;
+      const pick = btn.getAttribute("data-theme-pick");
+      if (pick === "auto") {
+        const hour = new Date().getHours();
+        prefs.theme = hour >= 6 && hour < 20 ? "light" : "dark";
+        if (prefs.wallpaperMode === "static") prefs.wallpaperMode = "auto";
+        lumenSet(PREFS_KEY, JSON.stringify(prefs));
+        window.LumenNative?.applyBrowserSettings({ theme: "auto" });
+        applyPrefs(true);
+        return;
+      }
+      if (pick && pick !== prefs.theme) {
+        prefs.theme = pick;
         if (prefs.wallpaperMode === "static") prefs.wallpaperMode = "auto";
         savePrefs();
         applyPrefs(true);
       }
     });
   });
+
+  const exportSettingsBtn = document.getElementById("exportSettingsBtn");
+  const importSettingsBtn = document.getElementById("importSettingsBtn");
+  const importSettingsInput = document.getElementById("importSettingsInput");
+  if (exportSettingsBtn) {
+    exportSettingsBtn.addEventListener("click", () => {
+      const json = window.LumenNative?.exportSettingsJson
+        ? window.LumenNative.exportSettingsJson()
+        : JSON.stringify({ version: 1, prefs: { [PREFS_KEY]: JSON.stringify(prefs) } }, null, 2);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `lumen-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+  if (importSettingsBtn && importSettingsInput) {
+    importSettingsBtn.addEventListener("click", () => importSettingsInput.click());
+    importSettingsInput.addEventListener("change", async () => {
+      const file = importSettingsInput.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        if (window.LumenNative?.importSettingsJson) {
+          window.LumenNative.importSettingsJson(text);
+          setTimeout(() => window.location.reload(), 150);
+        }
+      } catch (_) {}
+      importSettingsInput.value = "";
+    });
+  }
 
   document.querySelectorAll("[data-accent-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -762,6 +804,51 @@
             window.location.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
           }
         },
+      },
+      {
+        title: "Toggle Compact Mode (Ctrl+Shift+C)",
+        tag: "Layout",
+        run: () => window.LumenNative?.runCommand("compact-toggle"),
+      },
+      {
+        title: "Toggle Split View",
+        tag: "Tabs",
+        run: () => window.LumenNative?.runCommand("split-toggle"),
+      },
+      {
+        title: "Toggle Lumen AI Sidebar (Ctrl+Alt+A)",
+        tag: "AI",
+        run: () => window.LumenNative?.runCommand("ai-toggle"),
+      },
+      {
+        title: "Start Focus Mode (25 min)",
+        tag: "Focus",
+        run: () => window.LumenNative?.runCommand("focus-start", 25),
+      },
+      {
+        title: "Stop Focus Mode",
+        tag: "Focus",
+        run: () => window.LumenNative?.runCommand("focus-stop"),
+      },
+      {
+        title: "Switch Workspace: Personal",
+        tag: "Workspace",
+        run: () => window.LumenNative?.runCommand("workspace", "personal"),
+      },
+      {
+        title: "Switch Workspace: Work",
+        tag: "Workspace",
+        run: () => window.LumenNative?.runCommand("workspace", "work"),
+      },
+      {
+        title: "Switch Workspace: Dev",
+        tag: "Workspace",
+        run: () => window.LumenNative?.runCommand("workspace", "dev"),
+      },
+      {
+        title: "Switch Workspace: Shopping",
+        tag: "Workspace",
+        run: () => window.LumenNative?.runCommand("workspace", "shopping"),
       },
       {
         title: "Open Welcome Setup",

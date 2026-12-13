@@ -94,6 +94,26 @@ const BLOCKED_DOMAINS = new Set([
 const AD_PATH_RE = /(?:^|\/)(?:pagead|adserver|adsystem|bannerads|popunder|prebid)\b/i;
 const YT_AD_PATH_RE = /\/(?:pagead\/|api\/stats\/ads|ptracking|get_midroll_info|youtubei\/v1\/log_event)/i;
 const SCRIPTS_PREF = "lumen.shield.blockScriptsHosts";
+const FOCUS_UNTIL_PREF = "lumen.focus.until";
+const FOCUS_SITES_PREF = "lumen.focus.blockedSites";
+
+function getFocusSites() {
+  try {
+    const raw = Services.prefs.getStringPref(FOCUS_SITES_PREF, "");
+    return raw
+      .split(/[\s,;]+/)
+      .map((s) => normalizeHost(s))
+      .filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
+function isFocusBlocked(host) {
+  const until = Number(Services.prefs.getStringPref(FOCUS_UNTIL_PREF, "0")) || 0;
+  if (until <= Date.now()) return false;
+  return getFocusSites().some((d) => host === d || host.endsWith("." + d));
+}
 
 function normalizeHost(host) {
   return (host || "").trim().replace(/^www\./, "").toLowerCase();
@@ -172,18 +192,37 @@ class LumenAdblockerImpl {
 
     const loadInfo = channel.loadInfo;
     if (!loadInfo) return;
-    if (loadInfo.externalContentPolicyType === Ci.nsIContentPolicy.TYPE_DOCUMENT) {
-      return;
-    }
 
     const reqURI = channel.URI;
     if (!reqURI || (!reqURI.schemeIs("http") && !reqURI.schemeIs("https"))) return;
+
+    const reqHost = normalizeHost(reqURI.host);
+    if (
+      loadInfo.externalContentPolicyType === Ci.nsIContentPolicy.TYPE_DOCUMENT &&
+      reqHost &&
+      isFocusBlocked(reqHost)
+    ) {
+      try {
+        channel.redirectTo(
+          Services.io.newURI(
+            "chrome://browser/content/lumen/chrome/lumen-focus.html?site=" +
+              encodeURIComponent(reqHost)
+          )
+        );
+      } catch (_) {
+        channel.cancel(Cr.NS_ERROR_ABORT);
+      }
+      return;
+    }
+
+    if (loadInfo.externalContentPolicyType === Ci.nsIContentPolicy.TYPE_DOCUMENT) {
+      return;
+    }
 
     const topURI = loadInfo.topLevelPrincipal?.URI || channel.referrerInfo?.originalReferrer;
     if (!topURI || (!topURI.schemeIs("http") && !topURI.schemeIs("https"))) return;
 
     const pageHost = normalizeHost(topURI.host);
-    const reqHost = normalizeHost(reqURI.host);
     if (!pageHost || !reqHost || this.#disabledSites.has(pageHost)) return;
 
     const browserId = loadInfo.browsingContext?.top?.browserId || 0;

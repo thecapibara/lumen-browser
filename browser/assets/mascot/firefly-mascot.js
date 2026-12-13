@@ -31,6 +31,9 @@ class FireflyMascot extends HTMLElement {
       'celebrating',
       'waving_1',
       'waving_2',
+      'reading',
+      'writing_1',
+      'writing_2',
     ];
     this._currentEmotion = 'happy';
     this._isTransitioning = false;
@@ -57,7 +60,7 @@ class FireflyMascot extends HTMLElement {
   }
 
   setEmotion(emotion) {
-    if (emotion === 'waving' || this._emotions.includes(emotion)) {
+    if (emotion === 'waving' || emotion === 'writing' || this._emotions.includes(emotion)) {
       this.setAttribute('emotion', emotion);
     }
   }
@@ -227,7 +230,8 @@ class FireflyMascot extends HTMLElement {
   _applyEmotion(emotion, animate) {
     this._stopWaving();
     const isWaving = emotion === 'waving';
-    if (!isWaving && !this._emotions.includes(emotion)) emotion = 'happy';
+    const isWriting = emotion === 'writing';
+    if (!isWaving && !isWriting && !this._emotions.includes(emotion)) emotion = 'happy';
     this._currentEmotion = emotion;
 
     const showFrame = (targetEmotion) => {
@@ -244,6 +248,13 @@ class FireflyMascot extends HTMLElement {
         frame = 1 - frame;
         showFrame(frame === 0 ? 'waving_1' : 'waving_2');
       }, 320);
+    } else if (isWriting) {
+      let frame = 0;
+      showFrame('writing_1');
+      this._waveTimer = setInterval(() => {
+        frame = 1 - frame;
+        showFrame(frame === 0 ? 'writing_1' : 'writing_2');
+      }, 240);
     } else {
       showFrame(emotion);
     }
@@ -262,6 +273,10 @@ class FireflyMascot extends HTMLElement {
       waving:        ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
       waving_1:      ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
       waving_2:      ['rgba(255, 206, 72, 0.50)', 0.85, '2.8s'],
+      reading:       ['rgba(125, 211, 252, 0.44)', 0.78, '3.0s'],
+      writing:       ['rgba(245, 166, 35, 0.55)', 0.90, '2.4s'],
+      writing_1:     ['rgba(245, 166, 35, 0.55)', 0.90, '2.4s'],
+      writing_2:     ['rgba(245, 166, 35, 0.55)', 0.90, '2.4s'],
     }[emotion];
 
     this.style.setProperty('--aura-color', palette[0]);
@@ -298,6 +313,10 @@ class FireflyMascot extends HTMLElement {
         waving: 'normal',
         waving_1: 'normal',
         waving_2: 'normal',
+        reading: 'calm',
+        writing: 'normal',
+        writing_1: 'normal',
+        writing_2: 'normal',
       };
       resolved = map[this._currentEmotion] || 'normal';
     }

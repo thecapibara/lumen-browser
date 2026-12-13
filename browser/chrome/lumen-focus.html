@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Mode — Lumen Browser</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #111318;
+      --card: #1a1d25;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f5a623;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f7f9;
+        --card: #ffffff;
+        --border: rgba(15, 23, 42, 0.12);
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #c97a0a;
+      }
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      max-width: 440px;
+      width: calc(100% - 32px);
+      padding: 28px 26px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    h1 {
+      margin: 8px 0 8px;
+      font-size: 20px;
+    }
+    p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .site {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    button {
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #14161b;
+      border-color: transparent;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <firefly-mascot
+      emotion="sleeping"
+      buzz="off"
+      size="108"
+      base-path="../assets/mascot/layers"
+    ></firefly-mascot>
+    <h1>Focus Mode is active</h1>
+    <p>
+      <span class="site" id="blockedHost">This site</span> is paused while you focus.
+      Take a breath and stay in flow.
+    </p>
+    <div class="actions">
+      <button type="button" class="primary" id="backBtn">Back to New Tab</button>
+      <button type="button" id="stopFocusBtn">End Focus Mode</button>
+    </div>
+  </div>
+
+  <script src="../assets/mascot/firefly-mascot.js"></script>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const site = params.get("site");
+      if (site) document.getElementById("blockedHost").textContent = site;
+      document.getElementById("backBtn").addEventListener("click", () => {
+        window.location.href = "about:newtab";
+      });
+      document.getElementById("stopFocusBtn").addEventListener("click", () => {
+        if (window.LumenNative && typeof window.LumenNative.runCommand === "function") {
+          window.LumenNative.runCommand("focus-stop");
+          setTimeout(() => {
+            if (site) window.location.href = "https://" + site;
+            else window.location.href = "about:newtab";
+          }, 120);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

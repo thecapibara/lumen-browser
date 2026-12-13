@@ -1,0 +1,390 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+(() => {
+  try {
+    ChromeUtils.registerWindowActor("LumenPageContext", {
+      child: {
+        esModuleURI: "resource:///actors/LumenPageContextChild.sys.mjs",
+      },
+      matches: ["http://*/*", "https://*/*"],
+    });
+  } catch (_) {
+    // Already registered.
+  }
+
+  const lazy = {};
+  ChromeUtils.defineESModuleGetters(lazy, {
+    ContextualIdentityService:
+      "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
+  });
+
+  const WORKSPACES = [
+    { id: "personal", label: "Personal", short: "P", containerName: null },
+    { id: "work", label: "Work", short: "W", containerName: "Work" },
+    { id: "dev", label: "Dev", short: "D", containerName: "Dev" },
+    { id: "shopping", label: "Shopping", short: "S", containerName: "Shopping" },
+  ];
+
+  let focusTimer = null;
+  let duskTimer = null;
+  let workspaceContextMap = new Map();
+
+  function resolveWorkspaceContainers() {
+    workspaceContextMap = new Map();
+    workspaceContextMap.set("personal", 0);
+    let identities = [];
+    try {
+      identities = lazy.ContextualIdentityService.getPublicIdentities() || [];
+    } catch (_) {}
+
+    for (const ws of WORKSPACES) {
+      if (!ws.containerName) continue;
+      let match = identities.find(
+        (id) => (id.name || "").toLowerCase() === ws.containerName.toLowerCase()
+      );
+      if (!match && ws.id === "dev") {
+        try {
+          match = lazy.ContextualIdentityService.create("Dev", "briefcase", "blue");
+        } catch (_) {}
+      }
+      workspaceContextMap.set(ws.id, match ? match.userContextId : 0);
+    }
+  }
+
+  function getWorkspaceIdForTab(tab) {
+    return tab?.getAttribute("lumen-workspace") || "personal";
+  }
+
+  function switchWorkspace(targetId) {
+    if (!window.gBrowser) return;
+    if (!workspaceContextMap.size) resolveWorkspaceContainers();
+    if (!WORKSPACES.some((w) => w.id === targetId)) targetId = "personal";
+
+    const currentId = Services.prefs.getStringPref("lumen.workspace.active", "personal");
+    const targetContextId = workspaceContextMap.get(targetId) || 0;
+
+    for (const tab of Array.from(gBrowser.tabs)) {
+      if (!tab.hasAttribute("lumen-workspace")) {
+        tab.setAttribute("lumen-workspace", currentId);
+      }
+    }
+
+    const targetTabs = [];
+    const otherTabs = [];
+    for (const tab of Array.from(gBrowser.tabs)) {
+      if (tab.pinned) continue;
+      if (getWorkspaceIdForTab(tab) === targetId) targetTabs.push(tab);
+      else otherTabs.push(tab);
+    }
+
+    for (const tab of targetTabs) {
+      gBrowser.showTab(tab);
+    }
+
+    if (targetTabs.length > 0) {
+      if (!targetTabs.includes(gBrowser.selectedTab)) {
+        gBrowser.selectedTab = targetTabs[0];
+      }
+    } else {
+      const newTab = gBrowser.addTab("about:newtab", {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        userContextId: targetContextId,
+      });
+      newTab.setAttribute("lumen-workspace", targetId);
+      gBrowser.selectedTab = newTab;
+    }
+
+    for (const tab of otherTabs) {
+      gBrowser.hideTab(tab, "lumen-workspace");
+    }
+
+    Services.prefs.setStringPref("lumen.workspace.active", targetId);
+    updateWorkspaceBarUI(targetId);
+  }
+
+  function updateWorkspaceBarUI(activeId) {
+    const bar = document.getElementById("lumen-workspace-bar");
+    if (!bar) return;
+    bar.querySelectorAll(".lumen-ws-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.ws === activeId);
+    });
+  }
+
+  function initWorkspacesUI() {
+    resolveWorkspaceContainers();
+    const sidebarMain = document.querySelector("#sidebar-container sidebar-main");
+    const anchor = sidebarMain || document.getElementById("sidebar-container");
+    if (!anchor || document.getElementById("lumen-workspace-bar")) return;
+
+    const bar = document.createElement("div");
+    bar.id = "lumen-workspace-bar";
+    bar.setAttribute("aria-label", "Workspaces");
+    const activeId = Services.prefs.getStringPref("lumen.workspace.active", "personal");
+
+    WORKSPACES.forEach((ws) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lumen-ws-btn" + (ws.id === activeId ? " is-active" : "");
+      btn.dataset.ws = ws.id;
+      btn.title = `${ws.label} Workspace`;
+      btn.textContent = ws.short;
+      btn.addEventListener("click", () => switchWorkspace(ws.id));
+      bar.appendChild(btn);
+    });
+
+    anchor.appendChild(bar);
+
+    gBrowser?.tabContainer?.addEventListener("TabOpen", (event) => {
+      const tab = event.target;
+      if (tab && !tab.hasAttribute("lumen-workspace")) {
+        const cur = Services.prefs.getStringPref("lumen.workspace.active", "personal");
+        tab.setAttribute("lumen-workspace", cur);
+      }
+    });
+  }
+
+  function syncAIButtonVisibility() {
+    const enabled = Services.prefs.getBoolPref("lumen.ai.enabled", false);
+    const btn = document.getElementById("lumen-ai-button");
+    const box = document.getElementById("lumen-ai-sidebar");
+    const splitter = document.getElementById("lumen-ai-splitter");
+    if (btn) btn.hidden = !enabled;
+    if (!enabled) {
+      if (box) box.collapsed = true;
+      if (splitter) splitter.hidden = true;
+      if (btn) btn.removeAttribute("open");
+    }
+    const frame = document.getElementById("lumen-ai-frame");
+    try {
+      frame?.contentWindow?.LumenAISidebar?.onPrefsChanged();
+    } catch (_) {}
+  }
+
+  function toggleAISidebar(forceState) {
+    if (!Services.prefs.getBoolPref("lumen.ai.enabled", false)) {
+      openTrustedLinkIn("about:preferences#lumenAI", "tab");
+      return;
+    }
+    const box = document.getElementById("lumen-ai-sidebar");
+    const splitter = document.getElementById("lumen-ai-splitter");
+    const btn = document.getElementById("lumen-ai-button");
+    const frame = document.getElementById("lumen-ai-frame");
+    if (!box || !splitter) return;
+
+    const shouldOpen = typeof forceState === "boolean" ? forceState : box.collapsed;
+    box.collapsed = !shouldOpen;
+    splitter.hidden = !shouldOpen;
+    if (btn) {
+      if (shouldOpen) btn.setAttribute("open", "true");
+      else btn.removeAttribute("open");
+    }
+    if (shouldOpen && frame) {
+      if (!frame.getAttribute("src")) {
+        frame.setAttribute("src", "chrome://browser/content/lumen/ai/index.html");
+      }
+      try {
+        frame.contentWindow?.LumenAISidebar?.onTabChanged();
+      } catch (_) {}
+    }
+  }
+
+  function applyCompactMode(enabled) {
+    if (enabled) document.documentElement.setAttribute("lumen-compact", "true");
+    else document.documentElement.removeAttribute("lumen-compact");
+  }
+
+  function toggleCompactMode(forceState) {
+    const current = Services.prefs.getBoolPref("lumen.compactMode", false);
+    const next = typeof forceState === "boolean" ? forceState : !current;
+    Services.prefs.setBoolPref("lumen.compactMode", next);
+    applyCompactMode(next);
+  }
+
+  function toggleSplitView() {
+    if (!window.gBrowser) return;
+    if (gBrowser.activeSplitView) {
+      gBrowser.activeSplitView.unsplitTabs("lumen-command");
+      return;
+    }
+    const selected = gBrowser.selectedTab;
+    if (!selected || selected.pinned) return;
+
+    const candidates = Array.from(gBrowser.visibleTabs).filter(
+      (t) => t !== selected && !t.pinned && !t.splitview
+    );
+    let second = candidates[0] || null;
+    if (!second) {
+      second = gBrowser.addTab("about:newtab", {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      });
+    }
+    try {
+      gBrowser.addTabSplitView([selected, second], { trigger: "lumen-command" });
+    } catch (_) {}
+  }
+
+  function updateFocusUI() {
+    const btn = document.getElementById("lumen-focus-button");
+    const badge = document.getElementById("lumen-focus-badge");
+    if (!btn) return;
+    const until = Number(Services.prefs.getStringPref("lumen.focus.until", "0")) || 0;
+    const remMs = until - Date.now();
+    if (remMs > 0) {
+      const mins = Math.ceil(remMs / 60000);
+      btn.setAttribute("focus-active", "true");
+      if (badge) {
+        badge.textContent = `${mins}m`;
+        badge.hidden = false;
+      }
+    } else {
+      btn.removeAttribute("focus-active");
+      if (badge) badge.hidden = true;
+      if (until > 0) Services.prefs.setStringPref("lumen.focus.until", "0");
+    }
+  }
+
+  function startFocus(minutes = 25) {
+    const until = Date.now() + Math.max(1, Number(minutes) || 25) * 60000;
+    Services.prefs.setStringPref("lumen.focus.until", String(until));
+    updateFocusUI();
+  }
+
+  function stopFocus() {
+    Services.prefs.setStringPref("lumen.focus.until", "0");
+    updateFocusUI();
+  }
+
+  function syncDuskDawnTheme() {
+    if (!Services.prefs.getBoolPref("lumen.theme.autoDuskDawn", false)) return;
+    const hour = new Date().getHours();
+    const isDay = hour >= 6 && hour < 20;
+    const targetTheme = isDay ? "light" : "dark";
+    Services.prefs.setIntPref(
+      "layout.css.prefers-color-scheme.content-override",
+      isDay ? 1 : 0
+    );
+    try {
+      const raw = Services.prefs.getStringPref("lumen.ui.storage", "{}");
+      const store = JSON.parse(raw || "{}") || {};
+      const nt = JSON.parse(store["lumen.newtab.prefs.v1"] || "{}") || {};
+      if (nt.theme !== targetTheme) {
+        nt.theme = targetTheme;
+        store["lumen.newtab.prefs.v1"] = JSON.stringify(nt);
+        Services.prefs.setStringPref("lumen.ui.storage", JSON.stringify(store));
+      }
+    } catch (_) {}
+  }
+
+  async function checkUpdatesQuietly() {
+    if (!Services.prefs.getBoolPref("lumen.updates.checkEnabled", true)) return;
+    const last = Number(Services.prefs.getStringPref("lumen.updates.lastCheck", "0")) || 0;
+    if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+    Services.prefs.setStringPref("lumen.updates.lastCheck", String(Date.now()));
+    try {
+      const res = await fetch(
+        "https://api.github.com/repos/thecapibara/lumen-browser/releases?per_page=3",
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (!res.ok) return;
+      const list = await res.json();
+      const latest = Array.isArray(list) ? list[0] : null;
+      const cur = Services.prefs.getStringPref("lumen.app.version", "0.5.0-beta");
+      if (!latest?.tag_name) return;
+      const latestClean = latest.tag_name.replace(/^v/, "");
+      if (latestClean && latestClean !== cur) {
+        const pill = document.getElementById("lumen-update-pill");
+        if (pill) {
+          pill.textContent = `Update ${latest.tag_name}`;
+          pill.dataset.url = latest.html_url || "https://github.com/thecapibara/lumen-browser/releases";
+          pill.hidden = false;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function initLumenFeatures() {
+    initWorkspacesUI();
+    syncAIButtonVisibility();
+    applyCompactMode(Services.prefs.getBoolPref("lumen.compactMode", false));
+    updateFocusUI();
+    syncDuskDawnTheme();
+
+    focusTimer = setInterval(updateFocusUI, 15000);
+    duskTimer = setInterval(syncDuskDawnTheme, 5 * 60 * 1000);
+    setTimeout(checkUpdatesQuietly, 15000);
+
+    document.getElementById("lumen-ai-button")?.addEventListener("click", () => {
+      toggleAISidebar();
+    });
+
+    document.getElementById("lumen-focus-button")?.addEventListener("click", () => {
+      const until = Number(Services.prefs.getStringPref("lumen.focus.until", "0")) || 0;
+      if (until > Date.now()) stopFocus();
+      else startFocus(25);
+    });
+
+    document.getElementById("lumen-update-pill")?.addEventListener("click", (e) => {
+      const url = e.currentTarget?.dataset?.url;
+      if (url) openTrustedLinkIn(url, "tab");
+      e.currentTarget.hidden = true;
+    });
+
+    gBrowser?.tabContainer?.addEventListener("TabSelect", () => {
+      const frame = document.getElementById("lumen-ai-frame");
+      try {
+        frame?.contentWindow?.LumenAISidebar?.onTabChanged();
+      } catch (_) {}
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyC") {
+        e.preventDefault();
+        toggleCompactMode();
+      } else if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === "KeyA") {
+        e.preventDefault();
+        toggleAISidebar();
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.code === "Digit1") { e.preventDefault(); switchWorkspace("personal"); }
+        else if (e.code === "Digit2") { e.preventDefault(); switchWorkspace("work"); }
+        else if (e.code === "Digit3") { e.preventDefault(); switchWorkspace("dev"); }
+        else if (e.code === "Digit4") { e.preventDefault(); switchWorkspace("shopping"); }
+      }
+    });
+
+    const aiPrefObs = () => syncAIButtonVisibility();
+    const cmdObs = (_subj, _topic, data) => {
+      let payload = {};
+      try { payload = JSON.parse(data || "{}"); } catch (_) {}
+      if (payload.cmd === "compact-toggle") toggleCompactMode();
+      else if (payload.cmd === "split-toggle") toggleSplitView();
+      else if (payload.cmd === "focus-start") startFocus(payload.arg || 25);
+      else if (payload.cmd === "focus-stop") stopFocus();
+      else if (payload.cmd === "ai-toggle") toggleAISidebar();
+      else if (payload.cmd === "workspace") switchWorkspace(payload.arg || "personal");
+      else if (payload.cmd === "dusk-dawn-sync") syncDuskDawnTheme();
+    };
+
+    Services.obs.addObserver(aiPrefObs, "lumen-ai-pref-changed");
+    Services.obs.addObserver(cmdObs, "lumen-command");
+
+    window.addEventListener("unload", () => {
+      if (focusTimer) clearInterval(focusTimer);
+      if (duskTimer) clearInterval(duskTimer);
+      try { Services.obs.removeObserver(aiPrefObs, "lumen-ai-pref-changed"); } catch (_) {}
+      try { Services.obs.removeObserver(cmdObs, "lumen-command"); } catch (_) {}
+    }, { once: true });
+
+    window.LumenFeatures = {
+      toggleAISidebar,
+      switchWorkspace,
+      toggleCompactMode,
+      toggleSplitView,
+      startFocus,
+      stopFocus,
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", initLumenFeatures, { once: true });
+})();

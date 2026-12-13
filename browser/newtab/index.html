@@ -138,6 +138,7 @@
           <div class="segmented" role="group" aria-label="Theme">
             <button type="button" class="seg" data-theme-pick="dark">Dark</button>
             <button type="button" class="seg" data-theme-pick="light">Light</button>
+            <button type="button" class="seg" data-theme-pick="auto" title="Auto Dusk / Dawn">Auto</button>
           </div>
         </div>
         <div class="accent-row" role="group" aria-label="Accent color">
@@ -214,8 +215,13 @@
       </section>
     </div>
 
-    <div class="drawer-foot">
+    <div class="drawer-foot" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
       <a href="../settings/index.html" class="panel-link" id="moreSettingsLink">Manage more settings →</a>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="seg" id="exportSettingsBtn" title="Export JSON backup">Export</button>
+        <button type="button" class="seg" id="importSettingsBtn" title="Import JSON backup">Import</button>
+        <input type="file" id="importSettingsInput" accept="application/json" hidden />
+      </div>
     </div>
   </aside>
 

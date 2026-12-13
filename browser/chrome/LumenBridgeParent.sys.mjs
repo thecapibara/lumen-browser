@@ -3,6 +3,25 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 const STORAGE_PREF = "lumen.ui.storage";
+const EXPORT_STRING_PREFS = [
+  "lumen.ui.storage",
+  "lumen.shield.blockScriptsHosts",
+  "lumen.shield.forgetHosts",
+  "lumen.focus.blockedSites",
+  "lumen.workspace.active",
+  "lumen.ai.provider",
+  "lumen.ai.baseUrl",
+  "lumen.ai.model",
+];
+const EXPORT_BOOL_PREFS = [
+  "lumen.shield.adblock.enabled",
+  "lumen.theme.autoDuskDawn",
+  "lumen.updates.checkEnabled",
+  "lumen.compactMode",
+  "lumen.ai.enabled",
+  "lumen.ai.pageContext",
+  "lumen.ai.showMascot",
+];
 
 export class LumenBridgeParent extends JSWindowActorParent {
   receiveMessage(message) {
@@ -37,11 +56,17 @@ export class LumenBridgeParent extends JSWindowActorParent {
         }
 
         if (opts.theme === "dark") {
+          Services.prefs.setBoolPref("lumen.theme.autoDuskDawn", false);
           Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", 0);
         } else if (opts.theme === "light") {
+          Services.prefs.setBoolPref("lumen.theme.autoDuskDawn", false);
           Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", 1);
         } else if (opts.theme === "system") {
+          Services.prefs.setBoolPref("lumen.theme.autoDuskDawn", false);
           Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", 2);
+        } else if (opts.theme === "auto") {
+          Services.prefs.setBoolPref("lumen.theme.autoDuskDawn", true);
+          Services.obs.notifyObservers(null, "lumen-command", JSON.stringify({ cmd: "dusk-dawn-sync" }));
         }
 
         if (opts.shield === "strict") {
@@ -71,6 +96,33 @@ export class LumenBridgeParent extends JSWindowActorParent {
             triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
           });
         }
+        break;
+      }
+
+      case "LumenBridge:RunCommand": {
+        const { cmd, arg } = message.data || {};
+        if (!cmd) return;
+        Services.obs.notifyObservers(
+          null,
+          "lumen-command",
+          JSON.stringify({ cmd: String(cmd), arg: arg ?? null })
+        );
+        break;
+      }
+
+      case "LumenBridge:ImportSettings": {
+        try {
+          const parsed = JSON.parse(message.data?.json || "{}");
+          const prefs = parsed?.prefs || {};
+          EXPORT_STRING_PREFS.forEach((p) => {
+            if (typeof prefs[p] === "string") Services.prefs.setStringPref(p, prefs[p]);
+          });
+          EXPORT_BOOL_PREFS.forEach((p) => {
+            if (typeof prefs[p] === "boolean") Services.prefs.setBoolPref(p, prefs[p]);
+          });
+          Services.obs.notifyObservers(null, "lumen-ai-pref-changed");
+          Services.obs.notifyObservers(null, "lumen-command", JSON.stringify({ cmd: "dusk-dawn-sync" }));
+        } catch (_) {}
         break;
       }
     }
