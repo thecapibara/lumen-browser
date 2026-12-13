@@ -537,6 +537,8 @@ pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
 pref("breakpad.reportURL", "");
 pref("extensions.pocket.enabled", false);
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
+pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 pref("browser.topsites.contile.enabled", false);
