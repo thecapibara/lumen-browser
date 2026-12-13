@@ -1,6 +1,10 @@
 (() => {
   const parentWin = window.parent && window.parent !== window ? window.parent : null;
   const Services = parentWin?.Services || null;
+  const CU = window.ChromeUtils || parentWin?.ChromeUtils || null;
+  const LumenAI = CU
+    ? CU.importESModule("chrome://browser/content/lumen/chrome/LumenAI.sys.mjs").LumenAI
+    : null;
 
   const messagesEl = document.getElementById("aiMessages");
   const welcomeEl = document.getElementById("aiWelcome");
@@ -131,44 +135,10 @@
   }
 
   async function fetchLiveModels(cfg) {
-    if (cfg.provider === "ollama") {
-      const res = await fetch(`${cfg.baseUrl}/api/tags`, { signal: AbortSignal.timeout(6000) });
-      if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.models || []).map((m) => m.name).filter(Boolean);
+    if (LumenAI) {
+      return LumenAI.fetchModels(cfg.provider, cfg.baseUrl, cfg.apiKey);
     }
-    if (cfg.provider === "gemini") {
-      if (!cfg.apiKey) return [];
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cfg.apiKey)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
-      if (!res.ok) throw new Error(`Gemini returned HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.models || [])
-        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-        .map((m) => String(m.name || "").replace(/^models\//, ""))
-        .filter(Boolean);
-    }
-    if (cfg.provider === "openrouter") {
-      const headers = cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {};
-      const res = await fetch("https://openrouter.ai/api/v1/models", {
-        headers,
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) throw new Error(`OpenRouter returned HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.data || []).slice(0, 120).map((m) => m.id).filter(Boolean);
-    }
-    // openai-compatible
-    const headers = cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {};
-    const res = await fetch(`${cfg.baseUrl}/models`, {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`API returned HTTP ${res.status}`);
-    const data = await res.json();
-    return (data.data || []).map((m) => m.id).filter(Boolean);
+    return [];
   }
 
   async function refreshModels() {
@@ -232,118 +202,8 @@
   }
 
   async function streamChat(cfg, model, fullMessages, onChunk, signal) {
-    if (cfg.provider === "ollama") {
-      const res = await fetch(`${cfg.baseUrl}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages: fullMessages, stream: true }),
-        signal,
-      });
-      if (!res.ok) throw new Error(`Ollama error HTTP ${res.status}`);
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          try {
-            const parsed = JSON.parse(line);
-            if (parsed.message?.content) onChunk(parsed.message.content);
-          } catch (_) {}
-        }
-      }
-      return;
-    }
-
-    if (cfg.provider === "gemini") {
-      const contents = fullMessages
-        .filter((m) => m.role !== "system")
-        .map((m) => ({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }],
-        }));
-      const sysMsg = fullMessages.find((m) => m.role === "system");
-      const body = { contents };
-      if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cfg.apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal,
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini error HTTP ${res.status}`);
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (!payload || payload === "[DONE]") continue;
-          try {
-            const json = JSON.parse(payload);
-            const parts = json.candidates?.[0]?.content?.parts || [];
-            for (const p of parts) {
-              if (p.text) onChunk(p.text);
-            }
-          } catch (_) {}
-        }
-      }
-      return;
-    }
-
-    // OpenRouter / OpenAI-compatible SSE
-    const endpoint =
-      cfg.provider === "openrouter"
-        ? "https://openrouter.ai/api/v1/chat/completions"
-        : `${cfg.baseUrl}/chat/completions`;
-    const headers = { "Content-Type": "application/json" };
-    if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
-    if (cfg.provider === "openrouter") {
-      headers["HTTP-Referer"] = "https://github.com/thecapibara/lumen-browser";
-      headers["X-Title"] = "Lumen Browser";
-    }
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ model, messages: fullMessages, stream: true }),
-      signal,
-    });
-    if (!res.ok) throw new Error(`Provider error HTTP ${res.status}`);
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() || "";
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        try {
-          const json = JSON.parse(payload);
-          const delta = json.choices?.[0]?.delta?.content;
-          if (delta) onChunk(delta);
-        } catch (_) {}
-      }
-    }
+    if (!LumenAI) throw new Error("LumenAI module unavailable");
+    return LumenAI.streamChat(cfg, model, fullMessages, onChunk, signal);
   }
 
   async function sendPrompt(promptText) {

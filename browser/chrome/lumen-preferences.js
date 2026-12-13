@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 (() => {
+  const { LumenAI } = ChromeUtils.importESModule(
+    "chrome://browser/content/lumen/chrome/LumenAI.sys.mjs"
+  );
+
   const DEFAULT_URLS = {
     ollama: "http://localhost:11434",
     gemini: "https://generativelanguage.googleapis.com",
@@ -32,44 +36,7 @@
   ];
 
   async function fetchLiveModels(provider, baseUrl, apiKey) {
-    const cleanBase = (baseUrl || DEFAULT_URLS[provider] || "").trim().replace(/\/+$/, "");
-    if (provider === "ollama") {
-      const res = await fetch(`${cleanBase}/api/tags`, { signal: AbortSignal.timeout(6000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.models || []).map((m) => m.name).filter(Boolean);
-    }
-    if (provider === "gemini") {
-      if (!apiKey) throw new Error("Enter a Gemini API key first.");
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.models || [])
-        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-        .map((m) => String(m.name || "").replace(/^models\//, ""))
-        .filter(Boolean);
-    }
-    if (provider === "openrouter") {
-      const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-      const res = await fetch("https://openrouter.ai/api/v1/models", {
-        headers,
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.data || []).slice(0, 150).map((m) => m.id).filter(Boolean);
-    }
-    const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-    const res = await fetch(`${cleanBase}/models`, {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    return (data.data || []).map((m) => m.id).filter(Boolean);
+    return LumenAI.fetchModels(provider, baseUrl, apiKey);
   }
 
   window.gLumenAIPane = {
@@ -152,6 +119,9 @@
         notifyAI();
       });
 
+      apiKeyEl.addEventListener("input", () => {
+        Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
+      });
       apiKeyEl.addEventListener("change", () => {
         Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
         notifyAI();
@@ -171,6 +141,7 @@
       });
 
       fetchBtn.addEventListener("click", async () => {
+        Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
         modelStatusEl.textContent = "Fetching live models...";
         try {
           const models = await fetchLiveModels(providerEl.value, baseUrlEl.value, apiKeyEl.value.trim());
@@ -227,12 +198,7 @@
       checkUpdatesBtn.addEventListener("click", async () => {
         updateStatusEl.textContent = "Checking GitHub Releases...";
         try {
-          const res = await fetch("https://api.github.com/repos/thecapibara/lumen-browser/releases?per_page=3", {
-            signal: AbortSignal.timeout(6000),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const releases = await res.json();
-          const latest = Array.isArray(releases) ? releases[0] : null;
+          const latest = await LumenAI.checkLatestRelease();
           const current = Services.prefs.getStringPref("lumen.app.version", "0.5.0-beta");
           if (latest?.tag_name) {
             const clean = latest.tag_name.replace(/^v/, "");
