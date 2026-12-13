@@ -2,12 +2,24 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
+
 const DEFAULT_URLS = {
   ollama: "http://localhost:11434",
   gemini: "https://generativelanguage.googleapis.com",
   openrouter: "https://openrouter.ai/api/v1",
   openai: "https://api.openai.com/v1",
 };
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function readHttpError(res, label) {
   let detail = "";
@@ -22,7 +34,7 @@ export const LumenAI = {
   async fetchModels(provider, baseUrl, apiKey) {
     const cleanBase = (baseUrl || DEFAULT_URLS[provider] || "").trim().replace(/\/+$/, "");
     if (provider === "ollama") {
-      const res = await fetch(`${cleanBase}/api/tags`, { signal: AbortSignal.timeout(7000) });
+      const res = await fetchWithTimeout(`${cleanBase}/api/tags`, {}, 7000);
       if (!res.ok) throw await readHttpError(res, "Ollama");
       const data = await res.json();
       return (data.models || []).map((m) => m.name).filter(Boolean);
@@ -30,9 +42,10 @@ export const LumenAI = {
 
     if (provider === "gemini") {
       if (!apiKey) throw new Error("Enter a Gemini API key first.");
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-        { signal: AbortSignal.timeout(10000) }
+        {},
+        10000
       );
       if (!res.ok) throw await readHttpError(res, "Gemini");
       const data = await res.json();
@@ -48,20 +61,14 @@ export const LumenAI = {
 
     if (provider === "openrouter") {
       const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-      const res = await fetch("https://openrouter.ai/api/v1/models", {
-        headers,
-        signal: AbortSignal.timeout(10000),
-      });
+      const res = await fetchWithTimeout("https://openrouter.ai/api/v1/models", { headers }, 10000);
       if (!res.ok) throw await readHttpError(res, "OpenRouter");
       const data = await res.json();
       return (data.data || []).slice(0, 150).map((m) => m.id).filter(Boolean);
     }
 
     const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-    const res = await fetch(`${cleanBase}/models`, {
-      headers,
-      signal: AbortSignal.timeout(10000),
-    });
+    const res = await fetchWithTimeout(`${cleanBase}/models`, { headers }, 10000);
     if (!res.ok) throw await readHttpError(res, "API");
     const data = await res.json();
     return (data.data || []).map((m) => m.id).filter(Boolean);
@@ -184,9 +191,10 @@ export const LumenAI = {
   },
 
   async checkLatestRelease() {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       "https://api.github.com/repos/thecapibara/lumen-browser/releases?per_page=3",
-      { signal: AbortSignal.timeout(7000) }
+      {},
+      7000
     );
     if (!res.ok) throw await readHttpError(res, "GitHub");
     const releases = await res.json();
