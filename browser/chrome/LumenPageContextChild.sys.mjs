@@ -17,14 +17,25 @@ export class LumenPageContextChild extends JSWindowActorChild {
       selection = String(win.getSelection()?.toString() || "").trim().slice(0, 4000);
     } catch (_) {}
 
+    let description = "";
+    try {
+      description = String(
+        doc.querySelector('meta[name="description"], meta[property="og:description"]')?.content || ""
+      ).trim();
+    } catch (_) {}
+
     let text = "";
     try {
-      text = String(doc.body?.innerText || "").replace(/\s+\n/g, "\n").trim().slice(0, 12000);
+      text = String(doc.body?.innerText || doc.documentElement?.innerText || "")
+        .replace(/\s+\n/g, "\n")
+        .trim()
+        .slice(0, 16000);
     } catch (_) {}
 
     return {
       title: String(doc.title || "").trim(),
       url: String(doc.location?.href || ""),
+      description,
       selection,
       text,
     };

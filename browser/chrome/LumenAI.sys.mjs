@@ -49,14 +49,25 @@ export const LumenAI = {
       );
       if (!res.ok) throw await readHttpError(res, "Gemini");
       const data = await res.json();
-      return (data.models || [])
+      const nonChatRe =
+        /(tts|image|imagen|veo|lyria|audio|live|embedding|aqa|robotics|computer-use|bison|gecko|learnlm)/i;
+      const models = (data.models || [])
         .filter(
           (m) =>
             Array.isArray(m.supportedGenerationMethods) &&
             m.supportedGenerationMethods.includes("generateContent")
         )
         .map((m) => String(m.name || "").replace(/^models\//, ""))
-        .filter(Boolean);
+        .filter((id) => /^gemini-/i.test(id) && !nonChatRe.test(id));
+      return models.sort((a, b) => {
+        const aVer = parseFloat((a.match(/gemini-(\d+(?:\.\d+)?)/i) || [])[1] || "0");
+        const bVer = parseFloat((b.match(/gemini-(\d+(?:\.\d+)?)/i) || [])[1] || "0");
+        if (bVer !== aVer) return bVer - aVer;
+        const aDated = /-\d{3,}$|-\d{2}-\d{4}/.test(a) ? 1 : 0;
+        const bDated = /-\d{3,}$|-\d{2}-\d{4}/.test(b) ? 1 : 0;
+        if (aDated !== bDated) return aDated - bDated;
+        return a.localeCompare(b);
+      });
     }
 
     if (provider === "openrouter") {

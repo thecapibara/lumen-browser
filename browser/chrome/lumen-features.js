@@ -5,6 +5,9 @@
 (() => {
   try {
     ChromeUtils.registerWindowActor("LumenPageContext", {
+      parent: {
+        esModuleURI: "resource:///actors/LumenPageContextParent.sys.mjs",
+      },
       child: {
         esModuleURI: "resource:///actors/LumenPageContextChild.sys.mjs",
       },

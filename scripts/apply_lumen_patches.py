@@ -63,6 +63,7 @@ def copy_lumen_tree(root: Path, engine: Path) -> list[str]:
         "LumenBridgeParent.sys.mjs",
         "LumenBridgeChild.sys.mjs",
         "LumenPageContextChild.sys.mjs",
+        "LumenPageContextParent.sys.mjs",
         "LumenYouTubeShieldChild.sys.mjs",
     ):
         shutil.copy2(root / "browser" / "chrome" / actor, actors_dst / actor)
@@ -89,6 +90,7 @@ def patch_actors_mozbuild(engine: Path) -> None:
         "LumenBridgeChild.sys.mjs",
         "LumenBridgeParent.sys.mjs",
         "LumenPageContextChild.sys.mjs",
+        "LumenPageContextParent.sys.mjs",
         "LumenYouTubeShieldChild.sys.mjs",
     ):
         entry = f'    "{actor}",'

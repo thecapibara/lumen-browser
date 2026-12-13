@@ -76,6 +76,16 @@
       </div>
 
       <form class="ai-composer" id="aiForm">
+        <div class="ai-model-popover" id="aiModelPopover" hidden>
+          <input
+            type="text"
+            id="aiModelSearch"
+            class="ai-model-search"
+            placeholder="Filter models..."
+            autocomplete="off"
+          />
+          <div class="ai-model-list" id="aiModelList" role="listbox"></div>
+        </div>
         <textarea
           id="aiInput"
           class="ai-input"
@@ -84,9 +94,10 @@
         ></textarea>
         <div class="ai-composer-bar">
           <div class="ai-model-row">
-            <select id="aiModelSelect" class="ai-model-select" aria-label="Select model">
-              <option value="">No models loaded</option>
-            </select>
+            <button type="button" id="aiModelBtn" class="ai-model-btn" aria-expanded="false">
+              <span id="aiModelLabel">Select model</span>
+              <span class="ai-caret" aria-hidden="true">▾</span>
+            </button>
             <button type="button" class="ai-icon-btn small" id="aiRefreshModelsBtn" title="Refresh models from provider" aria-label="Refresh models">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>

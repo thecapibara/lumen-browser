@@ -9,7 +9,6 @@
   const messagesEl = document.getElementById("aiMessages");
   const welcomeEl = document.getElementById("aiWelcome");
   const mascotWrap = document.getElementById("aiMascotWrap");
-  const welcomeMascot = document.getElementById("aiWelcomeMascot");
   const statusBar = document.getElementById("aiStatusBar");
   const statusMascotWrap = document.getElementById("aiStatusMascotWrap");
   const statusMascot = document.getElementById("aiStatusMascot");
@@ -23,7 +22,11 @@
   const detachPageBtn = document.getElementById("aiDetachPageBtn");
   const formEl = document.getElementById("aiForm");
   const inputEl = document.getElementById("aiInput");
-  const modelSelect = document.getElementById("aiModelSelect");
+  const modelBtn = document.getElementById("aiModelBtn");
+  const modelLabel = document.getElementById("aiModelLabel");
+  const modelPopover = document.getElementById("aiModelPopover");
+  const modelSearch = document.getElementById("aiModelSearch");
+  const modelList = document.getElementById("aiModelList");
   const refreshModelsBtn = document.getElementById("aiRefreshModelsBtn");
   const sendBtn = document.getElementById("aiSendBtn");
   const clearBtn = document.getElementById("aiClearBtn");
@@ -31,6 +34,8 @@
   const closeBtn = document.getElementById("aiCloseBtn");
 
   let history = [];
+  let availableModels = [];
+  let selectedModel = "";
   let pageContextDetached = false;
   let activeAbort = null;
 
@@ -99,10 +104,11 @@
     if (statusText && text) statusText.textContent = text;
     if (visible && statusMascot && typeof statusMascot.setEmotion === "function") {
       statusMascot.setEmotion(emotion);
+      statusMascot.setBuzz("normal");
     }
   }
 
-  function syncPageChip() {
+  function syncPageChip(charCount = 0) {
     const cfg = getConfig();
     const gBrowser = parentWin?.gBrowser;
     if (!cfg.usePageContext || pageContextDetached || !gBrowser?.currentURI) {
@@ -115,7 +121,7 @@
       return;
     }
     pageTitleEl.textContent = gBrowser.selectedTab?.label || uri.host || "Current page";
-    pageHostEl.textContent = uri.host || "";
+    pageHostEl.textContent = charCount > 0 ? `${uri.host} · ${Math.round(charCount / 100) / 10}k chars attached` : uri.host || "";
     pageChip.hidden = false;
   }
 
@@ -127,32 +133,80 @@
     if (!browser || !uri || (!uri.schemeIs("http") && !uri.schemeIs("https"))) return null;
     try {
       const actor = browser.browsingContext?.currentWindowGlobal?.getActor("LumenPageContext");
-      if (!actor) return null;
-      return await actor.sendQuery("LumenAI:GetPageContext");
-    } catch (_) {
-      return null;
-    }
+      if (actor) {
+        const ctx = await actor.sendQuery("LumenAI:GetPageContext");
+        if (ctx) return ctx;
+      }
+    } catch (_) {}
+    return {
+      title: parentWin?.gBrowser?.selectedTab?.label || uri.host || "",
+      url: uri.spec || "",
+      description: "",
+      selection: "",
+      text: "",
+    };
   }
 
-  async function fetchLiveModels(cfg) {
-    if (LumenAI) {
-      return LumenAI.fetchModels(cfg.provider, cfg.baseUrl, cfg.apiKey);
+  function setSelectedModel(id) {
+    selectedModel = id || "";
+    if (modelLabel) modelLabel.textContent = selectedModel || "Select model";
+    if (selectedModel) setPrefStr("lumen.ai.model", selectedModel);
+    renderModelList();
+  }
+
+  function renderModelList() {
+    if (!modelList) return;
+    const q = (modelSearch?.value || "").trim().toLowerCase();
+    const filtered = q
+      ? availableModels.filter((m) => m.toLowerCase().includes(q))
+      : availableModels;
+    modelList.innerHTML = "";
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "padding:8px;font-size:12px;opacity:0.65;text-align:center;";
+      empty.textContent = availableModels.length ? "No matching models" : "No models loaded";
+      modelList.appendChild(empty);
+      return;
     }
-    return [];
+    filtered.forEach((id) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ai-model-opt" + (id === selectedModel ? " is-selected" : "");
+      btn.textContent = id;
+      btn.title = id;
+      btn.addEventListener("click", () => {
+        setSelectedModel(id);
+        toggleModelPopover(false);
+      });
+      modelList.appendChild(btn);
+    });
+  }
+
+  function toggleModelPopover(forceState) {
+    if (!modelPopover || !modelBtn) return;
+    const nextOpen = typeof forceState === "boolean" ? forceState : modelPopover.hidden;
+    modelPopover.hidden = !nextOpen;
+    modelBtn.setAttribute("aria-expanded", String(nextOpen));
+    if (nextOpen && modelSearch) {
+      modelSearch.value = "";
+      renderModelList();
+      modelSearch.focus();
+    }
   }
 
   async function refreshModels() {
     const cfg = getConfig();
-    modelSelect.innerHTML = `<option value="">Loading models...</option>`;
+    if (modelLabel) modelLabel.textContent = "Loading models...";
     try {
-      const models = await fetchLiveModels(cfg);
-      if (!models.length && cfg.model) models.push(cfg.model);
-      modelSelect.innerHTML = "";
-      if (!models.length) {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = cfg.provider === "ollama" ? "No Ollama models found" : "Add API key in Settings";
-        modelSelect.appendChild(opt);
+      const models = LumenAI ? await LumenAI.fetchModels(cfg.provider, cfg.baseUrl, cfg.apiKey) : [];
+      availableModels = models.slice();
+      if (!availableModels.length && cfg.model) availableModels.push(cfg.model);
+
+      if (!availableModels.length) {
+        setSelectedModel("");
+        if (modelLabel) {
+          modelLabel.textContent = cfg.provider === "ollama" ? "No Ollama models" : "Add API key";
+        }
         setupBanner.hidden = false;
         setupText.textContent =
           cfg.provider === "ollama"
@@ -161,30 +215,16 @@
         return;
       }
       setupBanner.hidden = true;
-      models.forEach((id) => {
-        const opt = document.createElement("option");
-        opt.value = id;
-        opt.textContent = id;
-        modelSelect.appendChild(opt);
-      });
-      if (cfg.model && models.includes(cfg.model)) {
-        modelSelect.value = cfg.model;
+      if (cfg.model && availableModels.includes(cfg.model)) {
+        setSelectedModel(cfg.model);
       } else {
-        modelSelect.value = models[0];
-        setPrefStr("lumen.ai.model", models[0]);
+        setSelectedModel(availableModels[0]);
       }
     } catch (err) {
-      modelSelect.innerHTML = "";
-      if (cfg.model) {
-        const opt = document.createElement("option");
-        opt.value = cfg.model;
-        opt.textContent = cfg.model;
-        modelSelect.appendChild(opt);
-      } else {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = "Provider unavailable";
-        modelSelect.appendChild(opt);
+      availableModels = cfg.model ? [cfg.model] : [];
+      setSelectedModel(cfg.model || "");
+      if (!cfg.model) {
+        if (modelLabel) modelLabel.textContent = "Provider unavailable";
         setupBanner.hidden = false;
         setupText.textContent = err.message || "Could not reach AI provider.";
       }
@@ -201,9 +241,38 @@
     return div;
   }
 
-  async function streamChat(cfg, model, fullMessages, onChunk, signal) {
-    if (!LumenAI) throw new Error("LumenAI module unavailable");
-    return LumenAI.streamChat(cfg, model, fullMessages, onChunk, signal);
+  function createThinkingCard(emotion, label) {
+    if (welcomeEl) welcomeEl.hidden = true;
+    const card = document.createElement("div");
+    card.className = "ai-thinking-card";
+    const showMascot = shouldShowMascot();
+    card.innerHTML = `
+      ${
+        showMascot
+          ? `<firefly-mascot emotion="${emotion}" buzz="normal" transition="spring" size="52" base-path="../assets/mascot/layers"></firefly-mascot>`
+          : ""
+      }
+      <div class="ai-thinking-body">
+        <div class="ai-thinking-row">
+          <span class="ai-thinking-label">${label}</span>
+          <span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="ai-shimmer-bar"></div>
+      </div>`;
+    messagesEl.appendChild(card);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return {
+      el: card,
+      update(nextEmotion, nextLabel) {
+        const lbl = card.querySelector(".ai-thinking-label");
+        if (lbl) lbl.textContent = nextLabel;
+        const m = card.querySelector("firefly-mascot");
+        if (m && typeof m.setEmotion === "function") m.setEmotion(nextEmotion);
+      },
+      remove() {
+        card.remove();
+      },
+    };
   }
 
   async function sendPrompt(promptText) {
@@ -215,47 +284,51 @@
     }
 
     const cfg = getConfig();
-    const model = modelSelect.value || cfg.model;
+    const model = selectedModel || cfg.model;
     if (!model) {
       appendMessage("error", "Please select a model or configure your AI provider in Settings.");
       return;
     }
 
     appendMessage("user", prompt);
-    setStatus(true, "reading", "Reading page context...");
+    const thinking = createThinkingCard("reading", "Reading page context");
     const pageCtx = await extractPageContext();
 
+    if (pageCtx?.text) syncPageChip(pageCtx.text.length);
+
     const systemParts = [
-      "You are Firefly, the helpful, concise AI assistant inside Lumen Browser.",
+      "You are Firefly, the helpful, concise AI assistant inside Lumen Browser. Answer in the same language as the user's question.",
     ];
-    if (pageCtx && (pageCtx.text || pageCtx.selection)) {
-      systemParts.push(
-        `Current page: ${pageCtx.title} (${pageCtx.url})` +
-          (pageCtx.selection ? `\nSelected text:\n${pageCtx.selection}` : "") +
-          (pageCtx.text ? `\nPage text excerpt:\n${pageCtx.text}` : "")
-      );
+    if (pageCtx) {
+      const ctxLines = [`Active tab title: ${pageCtx.title}`, `Active tab URL: ${pageCtx.url}`];
+      if (pageCtx.description) ctxLines.push(`Meta description: ${pageCtx.description}`);
+      if (pageCtx.selection) ctxLines.push(`User selected text:\n${pageCtx.selection}`);
+      if (pageCtx.text) ctxLines.push(`Extracted page text:\n${pageCtx.text}`);
+      systemParts.push(ctxLines.join("\n\n"));
     }
 
     history.push({ role: "user", content: prompt });
     const fullMessages = [{ role: "system", content: systemParts.join("\n\n") }, ...history];
 
-    setStatus(true, "thinking", "Thinking...");
-    const assistantBubble = appendMessage("assistant", "");
+    thinking.update("thinking", "Thinking");
+    let assistantBubble = null;
     let reply = "";
-    let writingStarted = false;
     activeAbort = new AbortController();
     sendBtn.textContent = "■";
     sendBtn.title = "Stop";
 
     try {
-      await streamChat(
+      if (!LumenAI) throw new Error("LumenAI module unavailable");
+      await LumenAI.streamChat(
         cfg,
         model,
         fullMessages,
         (chunk) => {
-          if (!writingStarted) {
-            writingStarted = true;
-            setStatus(true, "writing", "Writing...");
+          if (!assistantBubble) {
+            thinking.remove();
+            assistantBubble = appendMessage("assistant", "");
+            assistantBubble.classList.add("is-streaming");
+            setStatus(true, "writing", "Writing response...");
           }
           reply += chunk;
           assistantBubble.textContent = reply;
@@ -263,15 +336,20 @@
         },
         activeAbort.signal
       );
+      thinking.remove();
+      if (assistantBubble) assistantBubble.classList.remove("is-streaming");
       if (reply) history.push({ role: "assistant", content: reply });
       setStatus(true, "happy", "Done");
-      setTimeout(() => setStatus(false), 1600);
+      setTimeout(() => setStatus(false), 1400);
     } catch (err) {
+      thinking.remove();
+      if (assistantBubble) assistantBubble.classList.remove("is-streaming");
       if (err.name === "AbortError") {
         setStatus(false);
       } else {
-        assistantBubble.className = "ai-msg error";
-        assistantBubble.textContent = `Error: ${err.message || err}`;
+        const target = assistantBubble || appendMessage("error", "");
+        target.className = "ai-msg error";
+        target.textContent = `Error: ${err.message || err}`;
         setStatus(true, "sad", "Request failed");
         setTimeout(() => setStatus(false), 2500);
       }
@@ -304,8 +382,17 @@
     btn.addEventListener("click", () => sendPrompt(btn.dataset.prompt || ""));
   });
 
-  modelSelect?.addEventListener("change", () => {
-    if (modelSelect.value) setPrefStr("lumen.ai.model", modelSelect.value);
+  modelBtn?.addEventListener("click", () => toggleModelPopover());
+  modelSearch?.addEventListener("input", renderModelList);
+  document.addEventListener("click", (e) => {
+    if (modelPopover && !modelPopover.hidden && !modelPopover.contains(e.target) && !modelBtn.contains(e.target)) {
+      toggleModelPopover(false);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modelPopover && !modelPopover.hidden) {
+      toggleModelPopover(false);
+    }
   });
 
   refreshModelsBtn?.addEventListener("click", refreshModels);
