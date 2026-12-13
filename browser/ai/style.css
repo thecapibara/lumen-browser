@@ -1,9 +1,9 @@
 :root {
   color-scheme: dark light;
-  --ai-bg: #16181f;
-  --ai-surface: #1e212b;
-  --ai-surface-2: #262a36;
-  --ai-border: rgba(255, 255, 255, 0.1);
+  --ai-bg: #23222b;
+  --ai-surface: #2b2a33;
+  --ai-surface-2: #353440;
+  --ai-border: rgba(255, 255, 255, 0.11);
   --ai-text: #f3f4f6;
   --ai-muted: #9ca3af;
   --ai-accent: #f5a623;
@@ -542,6 +542,14 @@ html, body {
 .ai-msg.assistant h4 {
   margin: 8px 0 4px;
   font-size: 13.5px;
+}
+
+.ai-msg.assistant blockquote {
+  margin: 6px 0;
+  padding: 5px 10px;
+  border-left: 3px solid var(--ai-accent);
+  background: color-mix(in srgb, var(--ai-accent) 8%, transparent);
+  border-radius: 0 7px 7px 0;
 }
 
 @keyframes ai-cursor {

@@ -259,9 +259,28 @@
     },
   };
 
-  window.addEventListener("DOMContentLoaded", () => {
+  function ensureLumenAIRegisteredAndShown() {
     if (typeof window.register_module === "function") {
       window.register_module("paneLumenAI", window.gLumenAIPane);
     }
-  }, { once: true });
+    if ((window.location.hash || "").toLowerCase() === "#lumenai") {
+      const pane = document.getElementById("lumenAIPane");
+      if (pane) pane.hidden = false;
+      try {
+        window.gLumenAIPane.init();
+      } catch (_) {}
+      setTimeout(() => {
+        try {
+          if (typeof window.gotoPref === "function") window.gotoPref("paneLumenAI");
+          const p = document.getElementById("lumenAIPane");
+          if (p) p.hidden = false;
+          window.gLumenAIPane.init();
+        } catch (_) {}
+      }, 0);
+    }
+  }
+
+  ensureLumenAIRegisteredAndShown();
+  window.addEventListener("DOMContentLoaded", ensureLumenAIRegisteredAndShown, { once: true });
+  window.addEventListener("hashchange", ensureLumenAIRegisteredAndShown);
 })();

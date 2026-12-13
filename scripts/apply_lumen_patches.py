@@ -598,6 +598,11 @@ def patch_design_system_tokens(engine: Path) -> None:
   --focus-outline-color: light-dark(#C97A0A, #F5A623) !important;
   --button-text-color-primary: light-dark(#FFFFFF, #14161B) !important;
   --text-color-accent-primary-selected: light-dark(#FFFFFF, #14161B) !important;
+  --background-color-canvas: light-dark(#F9F9FB, #23222B) !important;
+  --background-color-box: light-dark(#FFFFFF, #2B2A33) !important;
+  --background-color-box-info: light-dark(#F0F0F4, #2E2D37) !important;
+  --in-content-page-background: light-dark(#F9F9FB, #23222B) !important;
+  --in-content-box-background: light-dark(#FFFFFF, #2B2A33) !important;
 }"""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"

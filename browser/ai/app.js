@@ -181,6 +181,8 @@
           out.push(`<h4>${formatInline(trimmed.replace(/^###\s+/, ""))}</h4>`);
         } else if (/^##\s+/.test(trimmed)) {
           out.push(`<h3>${formatInline(trimmed.replace(/^##\s+/, ""))}</h3>`);
+        } else if (/^&gt;\s+/.test(trimmed)) {
+          out.push(`<blockquote>${formatInline(trimmed.replace(/^&gt;\s+/, ""))}</blockquote>`);
         } else if (trimmed) {
           out.push(`<p>${formatInline(trimmed)}</p>`);
         }
