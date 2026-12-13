@@ -120,12 +120,15 @@ jobs:
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
           if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.4.0-dev' }
           New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
-          $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Select-Object -First 1
+          $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Where-Object { $_.Name -match '^firefox-[^\\\/]+\.win64\.zip$' } | Select-Object -First 1
           if (-not $zipPkg) { throw "No packaged firefox-*.zip found in engine/firefox/obj-lumen-win/dist/" }
           Write-Host "Extracting $($zipPkg.Name)..."
           7z x -y "$($zipPkg.FullName)" "-odist\lumen-win-raw" | Out-Null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $inner = Get-ChildItem dist/lumen-win-raw -Directory | Select-Object -First 1
+          if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName "firefox.exe"))) {
+            throw "Expected unpacked firefox directory with firefox.exe inside dist/lumen-win-raw"
+          }
           Copy-Item "$($inner.FullName)/*" dist/lumen-browser-win -Recurse -Force
           Write-Host "Copying distribution policies and downloading uBlock Origin..."
           Copy-Item browser/policies/policies.json dist/lumen-browser-win/distribution/policies.json
