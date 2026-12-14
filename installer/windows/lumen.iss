@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.3.0-alpha"
+  #define AppVersion "0.6.0-beta"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist\lumen-browser-win"

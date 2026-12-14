@@ -26,7 +26,10 @@ jobs:
         run: cargo build --manifest-path core/Cargo.toml --workspace
 
       - name: Validate Lumen build & patch scripts
-        run: python -m py_compile scripts/apply_lumen_branding.py scripts/apply_lumen_patches.py scripts/update_filters.py scripts/install_linux.py installer/linux/package_linux.py
+        run: python -m py_compile scripts/apply_lumen_branding.py scripts/apply_lumen_patches.py scripts/update_filters.py scripts/install_linux.py scripts/test_lumen.py installer/linux/package_linux.py
+
+      - name: Run Lumen unit & invariant tests
+        run: python scripts/test_lumen.py
 
       - name: Validate filter updater
         run: python scripts/update_filters.py --dry-run

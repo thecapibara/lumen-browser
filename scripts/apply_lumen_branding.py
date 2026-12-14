@@ -49,6 +49,8 @@ brandFullName=Lumen
 """
 
 CONFIGURE_SH = """MOZ_APP_DISPLAYNAME=Lumen
+MOZ_APP_VENDOR=Lumen
+MOZ_APP_PROFILE=Lumen
 MOZ_APP_REMOTINGNAME=lumen
 MOZ_MACBUNDLE_ID=lumenbrowser
 """

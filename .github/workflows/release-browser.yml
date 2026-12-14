@@ -20,17 +20,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: dtolnay/rust-toolchain@stable
+
       - name: Install Python & Linux packaging dependencies
         run: |
           python -m pip install --upgrade pip pillow
           sudo apt-get update
           sudo apt-get install -y rpm libfuse2t64 || sudo apt-get install -y rpm libfuse2
-          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage" \
             -o /usr/local/bin/appimagetool
           sudo chmod +x /usr/local/bin/appimagetool
 
-      - name: Shallow-clone Mozilla Firefox source
-        run: git clone --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
+      - name: Shallow-clone pinned Mozilla Firefox source
+        run: |
+          git init engine/firefox
+          git -C engine/firefox fetch --depth=1 https://github.com/mozilla-firefox/firefox.git 935724ec422abe78319df96b43da22a28b2f6b7d
+          git -C engine/firefox checkout FETCH_HEAD
 
       - name: Bootstrap Firefox Artifact Build
         working-directory: engine/firefox
@@ -48,15 +53,21 @@ jobs:
           ./mach build
           ./mach package
 
+      - name: Build bundled Rust lumen-companion (Linux x86_64)
+        run: cargo build --release --manifest-path core/Cargo.toml --bin lumen-companion
+
       - name: Assemble Linux installers (AppImage, deb, rpm, tar.xz)
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.5.0-dev"; fi
+          if [ -z "$VER" ] || [ "$GITHUB_REF_NAME" = "main" ]; then VER="0.6.0-dev"; fi
           mkdir -p dist/lumen-browser/distribution/extensions
           tar -xJf engine/firefox/obj-lumen-linux/dist/firefox-*.tar.xz -C dist/lumen-browser --strip-components=1
+          cp core/target/release/lumen-companion dist/lumen-browser/lumen-companion
+          chmod +x dist/lumen-browser/lumen-companion
           cp browser/policies/policies.json dist/lumen-browser/distribution/policies.json
           curl -fsSL "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" \
             -o dist/lumen-browser/distribution/extensions/uBlock0@raymondhill.net.xpi
+          unzip -tq dist/lumen-browser/distribution/extensions/uBlock0@raymondhill.net.xpi
           cat > dist/lumen-browser/lumen <<'EOF'
           #!/usr/bin/env bash
           DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -90,14 +101,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: dtolnay/rust-toolchain@stable
+
       - name: Install Python dependencies & MozillaBuild
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pillow
           choco install mozillabuild -y --no-progress
 
-      - name: Shallow-clone Mozilla Firefox source
-        run: git clone -c core.longpaths=true -c core.autocrlf=false -c core.symlinks=false --depth=1 https://github.com/mozilla-firefox/firefox.git engine/firefox
+      - name: Shallow-clone pinned Mozilla Firefox source
+        run: |
+          git -c core.longpaths=true -c core.autocrlf=false -c core.symlinks=false init engine/firefox
+          git -C engine/firefox fetch --depth=1 https://github.com/mozilla-firefox/firefox.git 935724ec422abe78319df96b43da22a28b2f6b7d
+          git -c core.longpaths=true -c core.autocrlf=false -c core.symlinks=false -C engine/firefox checkout FETCH_HEAD
 
       - name: Bootstrap, brand, build, and package Lumen (Windows x86_64)
         shell: pwsh
@@ -113,12 +129,15 @@ jobs:
           & $bash -lc "export PATH='/c/mozilla-build/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/mingw64/bin:/usr/local/bin:/usr/bin:/bin:'`"`$PATH`"; cd '$repoUnix/engine/firefox' && ./mach --no-interactive bootstrap --application-choice=browser_artifact_mode --no-system-changes && ./mach build && ./mach package"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Build bundled Rust lumen-companion (Windows x86_64)
+        run: cargo build --release --manifest-path core/Cargo.toml --bin lumen-companion
+
       - name: Assemble Windows Inno Setup installer & portable zip
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
-          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.5.0-dev' }
+          if ([string]::IsNullOrWhiteSpace($ver) -or $env:GITHUB_REF_NAME -eq 'main') { $ver = '0.6.0-dev' }
           New-Item -ItemType Directory -Force -Path dist/lumen-browser-win/distribution/extensions | Out-Null
           $zipPkg = Get-ChildItem engine/firefox/obj-lumen-win/dist/firefox-*.zip | Where-Object { $_.Name -match '^firefox-[^\\\/]+\.win64\.zip$' } | Select-Object -First 1
           if (-not $zipPkg) { throw "No packaged firefox-*.zip found in engine/firefox/obj-lumen-win/dist/" }
@@ -130,9 +149,12 @@ jobs:
             throw "Expected unpacked firefox directory with firefox.exe inside dist/lumen-win-raw"
           }
           Copy-Item "$($inner.FullName)/*" dist/lumen-browser-win -Recurse -Force
+          Copy-Item core/target/release/lumen-companion.exe dist/lumen-browser-win/lumen-companion.exe -Force
           Write-Host "Copying distribution policies and downloading uBlock Origin..."
           Copy-Item browser/policies/policies.json dist/lumen-browser-win/distribution/policies.json
           curl.exe -fsSL --retry 3 --max-time 60 "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -o dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          7z t dist/lumen-browser-win/distribution/extensions/uBlock0@raymondhill.net.xpi | Out-Null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "Creating portable zip..."
           7z a -tzip -mx=5 dist\lumen-browser-windows-x86_64.zip .\dist\lumen-browser-win\* | Out-Null

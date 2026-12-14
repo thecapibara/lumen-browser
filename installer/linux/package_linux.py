@@ -123,7 +123,7 @@ def build_deb(source: Path, version: str, out_dir: Path) -> Path:
             "Priority: optional\n"
             "Architecture: amd64\n"
             "Maintainer: Lumen Browser <49768197+thecapibara@users.noreply.github.com>\n"
-            "Depends: libgtk-3-0, libdbus-glib-1-2, libxtst6, libx11-xcb1\n"
+            "Depends: libgtk-3-0t64 | libgtk-3-0, libdbus-glib-1-2, libxtst6, libx11-xcb1\n"
             "Description: Quiet, privacy-first indie browser powered by Gecko and Rust\n"
         )
         (pkg / "DEBIAN" / "control").write_text(control, encoding="utf-8")
@@ -194,9 +194,17 @@ def build_rpm(source: Path, version: str, out_dir: Path) -> Path:
 
 
 def main() -> int:
+    default_ver = "0.6.0-beta"
+    lumen_json = ROOT / "browser" / "lumen.json"
+    if lumen_json.is_file():
+        try:
+            import json
+            default_ver = json.loads(lumen_json.read_text(encoding="utf-8")).get("version") or default_ver
+        except Exception:
+            pass
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, help="Extracted lumen-browser directory")
-    parser.add_argument("--version", default="0.3.0-alpha")
+    parser.add_argument("--version", default=default_ver)
     parser.add_argument("--out", default="dist")
     parser.add_argument("--formats", default="appimage,deb,rpm")
     args = parser.parse_args()

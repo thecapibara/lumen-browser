@@ -13,7 +13,7 @@
 
 ---
 
-## `v0.5.0-beta` (Current)
+## `v0.5.0-beta`
 
 Shipped in `v0.5.0-beta`:
 
@@ -26,6 +26,15 @@ Shipped in `v0.5.0-beta`:
 - [x] **Settings Export / Import**: Single JSON backup & restore for New Tab preferences, pinned shortcuts, Shield rules, and Workspaces.
 - [x] **GitHub Release Update Checker**: Quiet daily check against GitHub Releases (zero telemetry) with a subtle in-browser update notice.
 - [x] **Tab Hover Memory Usage**: Live per-tab process RAM indicator (`Memory usage: 142 MB` / `Inactive`) directly inside the native tab hover preview card.
+
+---
+
+## `v0.6.0-beta` (Current — Security & Architecture Hardening)
+
+- [x] **Real Rust `lumen-companion` Integration**: Multi-threaded local companion bundled inside Linux & Windows installers, authenticated via per-session `X-Lumen-Token` + strict `Origin` rejection (no `CORS: *`), ephemeral `--port 0` via `Subprocess.sys.mjs`, and chunked Ollama HTTP proxy (`LumenCompanion.sys.mjs`)
+- [x] **Security Hardening**: DOM XSS fix in `Ctrl+K` Command Palette (`textContent`), `LumenBridge:OpenUrl` strict scheme whitelist, OS/NSS `Services.logins` storage for AI API keys, `x-goog-api-key` header for Gemini, and prompt-injection isolation (`<untrusted_webpage_content>`)
+- [x] **Zero-Leak Privacy**: Lazy-loaded AI sidebar (`about:blank` until enabled & opened), zero external DuckDuckGo favicon requests on New Tab, opt-in GitHub update checker (`compareSemver`), and `MOZ_APP_VENDOR`/`MOZ_APP_PROFILE` profile isolation
+- [x] **Performance & Stability**: IndexedDB storage for custom New Tab wallpapers, `SessionStore`-persisted Workspaces (`Ctrl+Alt+1..4`) + `Ctrl+Alt+C` Compact Mode, uBlock-only adblocking (Focus Mode + per-site external script blocking in `LumenAdblocker.sys.mjs` with `Services.eTLD`), and Ubuntu 24.04+ `libgtk-3-0t64 | libgtk-3-0` `.deb` support
 
 ---
 

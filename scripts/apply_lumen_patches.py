@@ -64,7 +64,6 @@ def copy_lumen_tree(root: Path, engine: Path) -> list[str]:
         "LumenBridgeChild.sys.mjs",
         "LumenPageContextChild.sys.mjs",
         "LumenPageContextParent.sys.mjs",
-        "LumenYouTubeShieldChild.sys.mjs",
     ):
         shutil.copy2(root / "browser" / "chrome" / actor, actors_dst / actor)
 
@@ -91,7 +90,6 @@ def patch_actors_mozbuild(engine: Path) -> None:
         "LumenBridgeParent.sys.mjs",
         "LumenPageContextChild.sys.mjs",
         "LumenPageContextParent.sys.mjs",
-        "LumenYouTubeShieldChild.sys.mjs",
     ):
         entry = f'    "{actor}",'
         if entry not in text:
@@ -276,7 +274,7 @@ def patch_browser_box(engine: Path) -> None:
     end = "  <!-- LUMEN-AI-SIDEBAR-END -->"
     block = """  <splitter id="lumen-ai-splitter" class="chromeclass-extrachrome sidebar-splitter" resizebefore="sibling" resizeafter="sibling" hidden="true"/>
   <vbox id="lumen-ai-sidebar" collapsed="true" class="chromeclass-extrachrome">
-    <html:iframe id="lumen-ai-frame" src="chrome://browser/content/lumen/ai/index.html" flex="1"/>
+    <html:iframe id="lumen-ai-frame" src="about:blank" flex="1"/>
   </vbox>"""
     anchor = "  </tabbox>"
     path.write_text(upsert_marker_block(text, begin, end, block, anchor), encoding="utf-8")
@@ -456,7 +454,7 @@ def patch_main_popupset(engine: Path) -> None:
         </html:label>
 
         <html:label class="lumen-sp-row">
-          <html:span>Block scripts</html:span>
+          <html:span>Block external scripts</html:span>
           <html:span class="lumen-sp-switch small">
             <html:input type="checkbox" id="lumen-sp-scripts" />
             <html:span class="lumen-sp-slider"></html:span>
@@ -503,6 +501,14 @@ def patch_main_popupset(engine: Path) -> None:
 
 
 def patch_branding_prefs(engine: Path) -> None:
+    import json
+    lumen_json = Path(__file__).resolve().parent.parent / "browser" / "lumen.json"
+    app_version = "0.6.0-beta"
+    if lumen_json.is_file():
+        try:
+            app_version = json.loads(lumen_json.read_text(encoding="utf-8")).get("version") or app_version
+        except Exception:
+            pass
     path = engine / "browser" / "branding" / "lumen" / "pref" / "firefox-branding.js"
     if not path.is_file():
         raise RuntimeError(f"Missing branding prefs (run apply_lumen_branding.py first): {path}")
@@ -559,11 +565,10 @@ pref("lumen.shield.adblock.enabled", true);
 pref("lumen.shield.totalBlocked", 0);
 pref("lumen.shield.blockScriptsHosts", "[]");
 pref("lumen.shield.forgetHosts", "[]");
-pref("lumen.app.version", "0.5.0-beta");
+pref("lumen.app.version", "__LUMEN_APP_VERSION__");
 pref("lumen.ai.enabled", false);
 pref("lumen.ai.provider", "ollama");
 pref("lumen.ai.baseUrl", "http://localhost:11434");
-pref("lumen.ai.apiKey", "");
 pref("lumen.ai.model", "");
 pref("lumen.ai.pageContext", true);
 pref("lumen.ai.showMascot", true);
@@ -572,9 +577,9 @@ pref("lumen.compactMode", false);
 pref("lumen.focus.until", "0");
 pref("lumen.focus.blockedSites", "youtube.com,reddit.com,x.com,twitter.com,instagram.com,tiktok.com");
 pref("lumen.theme.autoDuskDawn", false);
-pref("lumen.updates.checkEnabled", true);
+pref("lumen.updates.checkEnabled", false);
 pref("lumen.updates.lastCheck", "0");
-pref("browser.tabs.splitView.enabled", true);"""
+pref("browser.tabs.splitView.enabled", true);""".replace("__LUMEN_APP_VERSION__", app_version)
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):
