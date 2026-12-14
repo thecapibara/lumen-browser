@@ -219,7 +219,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "lumen-cli"
-version = "0.1.0"
+version = "0.6.0-beta"
 dependencies = [
  "lumen-core",
  "lumen-shield",
@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-companion"
-version = "0.1.0"
+version = "0.6.0-beta"
 dependencies = [
  "lumen-shield",
  "serde",
@@ -236,11 +236,11 @@ dependencies = [
 
 [[package]]
 name = "lumen-core"
-version = "0.1.0"
+version = "0.6.0-beta"
 
 [[package]]
 name = "lumen-shield"
-version = "0.1.0"
+version = "0.6.0-beta"
 dependencies = [
  "adblock",
 ]

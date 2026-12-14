@@ -1,6 +1,6 @@
 [package]
 name = "lumen-companion"
-version = "0.1.0"
+version = "0.6.0-beta"
 edition = "2021"
 description = "Local Rust companion daemon for Lumen Browser (Shield stats, Firefly assistant, Native Messaging)"
 

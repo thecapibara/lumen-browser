@@ -1,8 +1,8 @@
 [package]
 name = "lumen-shield"
-version = "0.1.0"
+version = "0.6.0-beta"
 edition = "2021"
 description = "Lumen Shield ad and tracker blocker powered by Brave's adblock-rust"
 
 [dependencies]
-adblock = "0.13"
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
