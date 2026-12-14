@@ -24,24 +24,6 @@
     // Already registered in this parent process.
   }
 
-  try {
-    ChromeUtils.registerWindowActor("LumenYouTubeShield", {
-      child: {
-        esModuleURI: "resource:///actors/LumenYouTubeShieldChild.sys.mjs",
-        events: {
-          DOMContentLoaded: {},
-        },
-      },
-      matches: [
-        "https://www.youtube.com/*",
-        "https://m.youtube.com/*",
-        "https://music.youtube.com/*",
-      ],
-    });
-  } catch (_) {
-    // Already registered in this parent process.
-  }
-
   const lazy = {};
   ChromeUtils.defineESModuleGetters(lazy, {
     ContentBlockingAllowList:
@@ -345,15 +327,33 @@
       });
     }
 
+    let stateChangeTimer = null;
+    const scheduleUpdateShieldChrome = () => {
+      if (stateChangeTimer) return;
+      stateChangeTimer = window.setTimeout(() => {
+        stateChangeTimer = null;
+        updateShieldChrome();
+      }, 250);
+    };
+
     if (window.gBrowser?.tabContainer) {
       gBrowser.tabContainer.addEventListener("TabSelect", updateShieldChrome);
       gBrowser.tabContainer.addEventListener("TabClose", (event) => {
         const closedBrowser = event.target?.linkedBrowser;
+        if (closedBrowser?.browserId) {
+          lazy.LumenAdblocker.resetCount(closedBrowser.browserId);
+        }
         const host = getHostForURI(closedBrowser?.currentURI);
         if (!host || !getHostSet(FORGET_PREF).has(host)) return;
-        const stillOpen = Array.from(gBrowser.tabs).some(
-          (t) => t !== event.target && getHostForURI(t.linkedBrowser?.currentURI) === host
-        );
+        let stillOpen = false;
+        const winEnum = Services.wm.getEnumerator("navigator:browser");
+        while (winEnum.hasMoreElements() && !stillOpen) {
+          const win = winEnum.getNext();
+          if (!win?.gBrowser?.tabs) continue;
+          stillOpen = Array.from(win.gBrowser.tabs).some(
+            (t) => t !== event.target && getHostForURI(t.linkedBrowser?.currentURI) === host
+          );
+        }
         if (!stillOpen) {
           Services.clearData.deleteDataFromHost(
             host,
@@ -377,7 +377,14 @@
           updateShieldChrome();
         },
         onSecurityChange: () => updateShieldChrome(),
-        onStateChange: () => updateShieldChrome(),
+        onStateChange: (_webProgress, _req, flags) => {
+          if (
+            (flags & Ci.nsIWebProgressListener.STATE_STOP) &&
+            (flags & Ci.nsIWebProgressListener.STATE_IS_WINDOW)
+          ) {
+            scheduleUpdateShieldChrome();
+          }
+        },
       });
     }
 
