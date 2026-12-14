@@ -65,7 +65,7 @@
     if (!memEl) {
       const uriEl = panel.querySelector(".tab-preview-uri");
       if (!uriEl) return;
-      memEl = document.createElement("div");
+      memEl = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
       memEl.id = "lumen-tab-memory";
       memEl.className = "lumen-tab-memory";
       uriEl.insertAdjacentElement("afterend", memEl);
@@ -79,23 +79,37 @@
     }
 
     const browser = tab.linkedBrowser;
-    const osPid =
-      browser?.frameLoader?.remoteTab?.osPid ||
-      browser?.browsingContext?.currentWindowGlobal?.osPid ||
-      0;
+    let pids = [];
+    try {
+      if (typeof gBrowser?.getTabPids === "function") {
+        pids = gBrowser.getTabPids(tab) || [];
+      }
+    } catch (_) {}
+    if (!pids.length) {
+      const fallbackPid =
+        browser?.frameLoader?.remoteTab?.osPid ||
+        browser?.browsingContext?.currentWindowGlobal?.osPid ||
+        0;
+      if (fallbackPid) pids = [fallbackPid];
+    }
+    const pidSet = new Set(pids.filter(Boolean));
 
     const info = await getCachedProcInfo();
-    if (!info) {
+    if (!info || !pidSet.size) {
       memEl.hidden = true;
       return;
     }
 
     let bytes = 0;
-    if (osPid && info.pid === osPid) {
-      bytes = info.memory || 0;
-    } else if (osPid && Array.isArray(info.children)) {
-      const proc = info.children.find((p) => p.pid === osPid);
-      if (proc) bytes = proc.memory || 0;
+    if (pidSet.has(info.pid)) {
+      bytes += info.memory || 0;
+    }
+    if (Array.isArray(info.children)) {
+      for (const proc of info.children) {
+        if (pidSet.has(proc.pid)) {
+          bytes += proc.memory || 0;
+        }
+      }
     }
 
     const formatted = formatMemoryBytes(bytes);
@@ -116,8 +130,10 @@
         updateTabMemoryLabel(tab);
       }
     });
-    document.getElementById("tab-preview-panel")?.addEventListener("popupshowing", () => {
-      if (hoveredTab) updateTabMemoryLabel(hoveredTab);
+    document.addEventListener("popupshowing", (e) => {
+      if (e.target?.id === "tab-preview-panel" && hoveredTab) {
+        updateTabMemoryLabel(hoveredTab);
+      }
     });
   }
 
