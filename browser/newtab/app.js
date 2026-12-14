@@ -24,15 +24,84 @@
     return localStorage.getItem(key);
   }
 
-  function lumenSet(key, val) {
+  function lumenRemove(key) {
     const store = getNativeStore();
     if (store && window.LumenNative) {
-      store[key] = String(val);
-      window.LumenNative.setStorageItem(key, String(val));
+      delete store[key];
+      window.LumenNative.setStorageItem(key, null);
       return;
     }
-    localStorage.setItem(key, String(val));
+    localStorage.removeItem(key);
   }
+
+  const idbWallpaper = (() => {
+    const DB_NAME = "lumen-newtab";
+    const STORE_NAME = "blobs";
+    const KEY = "customWallpaper";
+    let dbPromise = null;
+
+    function openDb() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (typeof indexedDB === "undefined") {
+          reject(new Error("IndexedDB unavailable"));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+      });
+      return dbPromise;
+    }
+
+    async function get() {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function set(value) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(value, KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function del() {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    return { get, set, del };
+  })();
+
+  const legacyWpMigrationPromise = (async () => {
+    try {
+      const legacy = lumenGet(CUSTOM_WP_KEY);
+      if (legacy) {
+        await idbWallpaper.set(legacy);
+        lumenRemove(CUSTOM_WP_KEY);
+      }
+    } catch (_) {}
+  })();
 
   const ENGINES = {
     ddg: {
@@ -154,6 +223,14 @@
   const statTimeEl = document.getElementById("statTime");
   const COMPANION_URL = "http://127.0.0.1:47821";
 
+  function resolveTheme(theme) {
+    if (theme === "auto") {
+      const hour = new Date().getHours();
+      return hour >= 6 && hour < 20 ? "light" : "dark";
+    }
+    return theme === "light" ? "light" : "dark";
+  }
+
   function savePrefs() {
     try {
       lumenSet(PREFS_KEY, JSON.stringify(prefs));
@@ -167,13 +244,14 @@
     } catch (_) {}
   }
 
-  function pickWallpaper(forceDifferent = true) {
+  async function pickWallpaper(forceDifferent = true) {
     if (!bgImage || !bgLayer) return;
     if (prefs.bgMode === "solid") return;
 
     if (prefs.wallpaperMode === "custom") {
       try {
-        const customData = lumenGet(CUSTOM_WP_KEY);
+        await legacyWpMigrationPromise;
+        const customData = await idbWallpaper.get();
         if (customData) {
           bgImage.classList.remove("is-loaded");
           bgImage.onload = () => bgImage.classList.add("is-loaded");
@@ -186,7 +264,7 @@
     }
 
     const all = Array.isArray(window.LUMEN_WALLPAPERS) ? window.LUMEN_WALLPAPERS : [];
-    const pool = all.filter((w) => w.theme === prefs.theme);
+    const pool = all.filter((w) => w.theme === resolveTheme(prefs.theme));
     if (!pool.length) return;
 
     let chosen = null;
@@ -218,7 +296,7 @@
   function renderWallpaperGallery() {
     if (!wallpaperGallery) return;
     const all = Array.isArray(window.LUMEN_WALLPAPERS) ? window.LUMEN_WALLPAPERS : [];
-    const pool = all.filter((w) => w.theme === prefs.theme);
+    const pool = all.filter((w) => w.theme === resolveTheme(prefs.theme));
     wallpaperGallery.innerHTML = "";
 
     const addBtn = document.createElement("button");
@@ -236,7 +314,11 @@
       const isActive = prefs.wallpaperMode === "static" && prefs.staticWallpaperId === wp.id;
       btn.className = "wp-thumb" + (isActive ? " is-active" : "");
       btn.title = wp.title || wp.id;
-      btn.innerHTML = `<img src="../assets/wallpapers/${wp.file}" alt="${wp.title || ""}" loading="lazy" />`;
+      const img = document.createElement("img");
+      img.src = `../assets/wallpapers/${wp.file}`;
+      img.alt = wp.title || "";
+      img.loading = "lazy";
+      btn.appendChild(img);
       btn.addEventListener("click", () => {
         prefs.bgMode = "wallpaper";
         prefs.wallpaperMode = "static";
@@ -285,19 +367,25 @@
       tile.className = "shortcut-tile";
       const fallbackChar = (sc.name || "?").trim().charAt(0).toUpperCase();
 
+      let host = "";
       try {
-        const host = new URL(sc.url).hostname;
-        const img = document.createElement("img");
-        img.className = "shortcut-favicon";
-        img.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
-        img.alt = "";
-        img.onerror = () => {
-          tile.textContent = fallbackChar;
-        };
-        tile.appendChild(img);
+        host = new URL(sc.url).hostname;
       } catch (_) {
-        tile.textContent = fallbackChar;
+        host = sc.url || sc.name || "";
       }
+
+      let hash = 0;
+      for (let i = 0; i < host.length; i++) {
+        hash = ((hash << 5) - hash + host.charCodeAt(i)) | 0;
+      }
+      const hue = Math.abs(hash) % 360;
+      const isLight = resolveTheme(prefs.theme) === "light";
+
+      const monogram = document.createElement("span");
+      monogram.className = "shortcut-fallback";
+      monogram.textContent = fallbackChar;
+      monogram.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;font-weight:700;font-size:14px;background:hsla(${hue},65%,52%,0.22);color:hsl(${hue},75%,${isLight ? "35%" : "74%"});`;
+      tile.appendChild(monogram);
 
       const lbl = document.createElement("span");
       lbl.className = "shortcut-label";
@@ -356,7 +444,7 @@
   }
 
   function applyPrefs(refreshWallpaper = false) {
-    document.documentElement.setAttribute("data-theme", prefs.theme);
+    document.documentElement.dataset.theme = resolveTheme(prefs.theme);
     document.documentElement.setAttribute("data-accent", prefs.accent || "amber");
 
     if (bgLayer) {
@@ -423,7 +511,10 @@
           window.LumenNative.openUrl("about:preferences", "tab");
         };
       } else {
-        moreSettingsLink.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
+        moreSettingsLink.href = "#";
+        moreSettingsLink.onclick = (e) => {
+          e.preventDefault();
+        };
       }
     }
 
@@ -499,15 +590,6 @@
   document.querySelectorAll("[data-theme-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const pick = btn.getAttribute("data-theme-pick");
-      if (pick === "auto") {
-        const hour = new Date().getHours();
-        prefs.theme = hour >= 6 && hour < 20 ? "light" : "dark";
-        if (prefs.wallpaperMode === "static") prefs.wallpaperMode = "auto";
-        lumenSet(PREFS_KEY, JSON.stringify(prefs));
-        window.LumenNative?.applyBrowserSettings({ theme: "auto" });
-        applyPrefs(true);
-        return;
-      }
       if (pick && pick !== prefs.theme) {
         prefs.theme = pick;
         if (prefs.wallpaperMode === "static") prefs.wallpaperMode = "auto";
@@ -597,7 +679,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           const maxW = 1920;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement("canvas");
@@ -605,7 +687,8 @@
           canvas.height = Math.round(img.height * scale);
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           try {
-            lumenSet(CUSTOM_WP_KEY, canvas.toDataURL("image/jpeg", 0.85));
+            await idbWallpaper.set(canvas.toDataURL("image/jpeg", 0.85));
+            lumenRemove(CUSTOM_WP_KEY);
             prefs.bgMode = "wallpaper";
             prefs.wallpaperMode = "custom";
             savePrefs();
@@ -743,10 +826,10 @@
   function buildCommands() {
     const actions = [
       {
-        title: prefs.theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme",
+        title: resolveTheme(prefs.theme) === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme",
         tag: "Theme",
         run: () => {
-          prefs.theme = prefs.theme === "dark" ? "light" : "dark";
+          prefs.theme = resolveTheme(prefs.theme) === "dark" ? "light" : "dark";
           savePrefs();
           applyPrefs(true);
         },
@@ -800,13 +883,11 @@
         run: () => {
           if (window.LumenNative) {
             window.LumenNative.openUrl("about:preferences", "tab");
-          } else {
-            window.location.href = `../settings/index.html?theme=${encodeURIComponent(prefs.theme)}&accent=${encodeURIComponent(prefs.accent || "amber")}`;
           }
         },
       },
       {
-        title: "Toggle Compact Mode (Ctrl+Shift+C)",
+        title: "Toggle Compact Mode (Ctrl+Alt+C)",
         tag: "Layout",
         run: () => window.LumenNative?.runCommand("compact-toggle"),
       },
@@ -831,22 +912,22 @@
         run: () => window.LumenNative?.runCommand("focus-stop"),
       },
       {
-        title: "Switch Workspace: Personal",
+        title: "Switch Workspace: Personal (Ctrl+Alt+1)",
         tag: "Workspace",
         run: () => window.LumenNative?.runCommand("workspace", "personal"),
       },
       {
-        title: "Switch Workspace: Work",
+        title: "Switch Workspace: Work (Ctrl+Alt+2)",
         tag: "Workspace",
         run: () => window.LumenNative?.runCommand("workspace", "work"),
       },
       {
-        title: "Switch Workspace: Dev",
+        title: "Switch Workspace: Dev (Ctrl+Alt+3)",
         tag: "Workspace",
         run: () => window.LumenNative?.runCommand("workspace", "dev"),
       },
       {
-        title: "Switch Workspace: Shopping",
+        title: "Switch Workspace: Shopping (Ctrl+Alt+4)",
         tag: "Workspace",
         run: () => window.LumenNative?.runCommand("workspace", "shopping"),
       },
@@ -884,7 +965,12 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cmd-item" + (idx === cmdActiveIdx ? " is-active" : "");
-      btn.innerHTML = `<span>${item.title}</span><span class="cmd-tag">${item.tag}</span>`;
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = item.title;
+      const tagSpan = document.createElement("span");
+      tagSpan.className = "cmd-tag";
+      tagSpan.textContent = item.tag;
+      btn.append(titleSpan, tagSpan);
       btn.addEventListener("click", () => {
         closeCmdPalette();
         item.run();

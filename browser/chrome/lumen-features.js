@@ -22,6 +22,7 @@
   ChromeUtils.defineESModuleGetters(lazy, {
     ContextualIdentityService:
       "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
+    SessionStore: "resource:///modules/sessionstore/SessionStore.sys.mjs",
   });
 
   const WORKSPACES = [
@@ -130,20 +131,49 @@
 
     for (const ws of WORKSPACES) {
       if (!ws.containerName) continue;
-      let match = identities.find(
-        (id) => (id.name || "").toLowerCase() === ws.containerName.toLowerCase()
-      );
+      const prefKey = `lumen.workspace.container.${ws.id}`;
+      const savedId = Services.prefs.getIntPref(prefKey, 0);
+      let match = savedId
+        ? identities.find((id) => id.userContextId === savedId)
+        : null;
+      if (!match) {
+        match = identities.find(
+          (id) => (id.name || "").toLowerCase() === ws.containerName.toLowerCase()
+        );
+      }
       if (!match && ws.id === "dev") {
         try {
           match = lazy.ContextualIdentityService.create("Dev", "briefcase", "blue");
         } catch (_) {}
       }
-      workspaceContextMap.set(ws.id, match ? match.userContextId : 0);
+      const resolvedId = match ? match.userContextId : 0;
+      if (resolvedId > 0) {
+        try {
+          Services.prefs.setIntPref(prefKey, resolvedId);
+        } catch (_) {}
+      }
+      workspaceContextMap.set(ws.id, resolvedId);
     }
   }
 
+  function setTabWorkspace(tab, wsId) {
+    if (!tab) return;
+    tab.setAttribute("lumen-workspace", wsId);
+    try {
+      lazy.SessionStore.setTabValue(tab, "lumen-workspace", wsId);
+    } catch (_) {}
+  }
+
   function getWorkspaceIdForTab(tab) {
-    return tab?.getAttribute("lumen-workspace") || "personal";
+    if (!tab) return "personal";
+    let wsId = tab.getAttribute("lumen-workspace");
+    if (!wsId) {
+      try {
+        wsId = lazy.SessionStore.getTabValue(tab, "lumen-workspace") || "";
+        if (wsId) tab.setAttribute("lumen-workspace", wsId);
+      } catch (_) {}
+    }
+    return wsId || "personal";
   }
 
   function switchWorkspace(targetId) {
@@ -156,7 +186,8 @@
 
     for (const tab of Array.from(gBrowser.tabs)) {
       if (!tab.hasAttribute("lumen-workspace")) {
-        tab.setAttribute("lumen-workspace", currentId);
+        const stored = getWorkspaceIdForTab(tab);
+        setTabWorkspace(tab, stored !== "personal" ? stored : currentId);
       }
     }
 
@@ -181,7 +212,7 @@
         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
         userContextId: targetContextId,
       });
-      newTab.setAttribute("lumen-workspace", targetId);
+      setTabWorkspace(newTab, targetId);
       gBrowser.selectedTab = newTab;
     }
 
@@ -217,7 +248,7 @@
       btn.type = "button";
       btn.className = "lumen-ws-btn" + (ws.id === activeId ? " is-active" : "");
       btn.dataset.ws = ws.id;
-      btn.title = `${ws.label} Workspace`;
+      btn.title = `${ws.label} Workspace (Ctrl+Alt+${WORKSPACES.indexOf(ws) + 1})`;
       btn.textContent = ws.short;
       btn.addEventListener("click", () => switchWorkspace(ws.id));
       bar.appendChild(btn);
@@ -225,11 +256,43 @@
 
     anchor.appendChild(bar);
 
+    for (const tab of Array.from(gBrowser?.tabs || [])) {
+      const stored = getWorkspaceIdForTab(tab);
+      if (stored && !tab.hasAttribute("lumen-workspace")) {
+        tab.setAttribute("lumen-workspace", stored);
+      }
+    }
+
+    if (typeof window.BrowserOpenTab === "function" && !window.__lumenWrappedBrowserOpenTab) {
+      const origBrowserOpenTab = window.BrowserOpenTab;
+      window.__lumenWrappedBrowserOpenTab = true;
+      window.BrowserOpenTab = function ({ event } = {}) {
+        const cur = Services.prefs.getStringPref("lumen.workspace.active", "personal");
+        const ctxId = workspaceContextMap.get(cur) || 0;
+        if (cur !== "personal" && ctxId > 0 && !event?.shiftKey) {
+          const url = typeof window.BROWSER_NEW_TAB_URL === "string" ? window.BROWSER_NEW_TAB_URL : "about:newtab";
+          const tab = gBrowser.addTrustedTab(url, { userContextId: ctxId });
+          setTabWorkspace(tab, cur);
+          return tab;
+        }
+        return origBrowserOpenTab.apply(this, arguments);
+      };
+    }
+
     gBrowser?.tabContainer?.addEventListener("TabOpen", (event) => {
       const tab = event.target;
       if (tab && !tab.hasAttribute("lumen-workspace")) {
         const cur = Services.prefs.getStringPref("lumen.workspace.active", "personal");
-        tab.setAttribute("lumen-workspace", cur);
+        setTabWorkspace(tab, cur);
+      }
+    });
+
+    gBrowser?.tabContainer?.addEventListener("SSTabRestored", (event) => {
+      const tab = event.target;
+      const wsId = getWorkspaceIdForTab(tab);
+      if (wsId && !tab.pinned) {
+        const cur = Services.prefs.getStringPref("lumen.workspace.active", "personal");
+        if (wsId !== cur) gBrowser.hideTab(tab, "lumen-workspace");
       }
     });
   }
@@ -270,7 +333,8 @@
       else btn.removeAttribute("open");
     }
     if (shouldOpen && frame) {
-      if (!frame.getAttribute("src")) {
+      const curSrc = frame.getAttribute("src") || "";
+      if (!curSrc || curSrc === "about:blank") {
         frame.setAttribute("src", "chrome://browser/content/lumen/ai/index.html");
       }
       try {
@@ -366,8 +430,25 @@
     } catch (_) {}
   }
 
+  function compareSemver(a, b) {
+    const parse = (v) => {
+      const [core, pre = ""] = String(v || "").replace(/^v/i, "").split("-", 2);
+      const nums = core.split(".").map((n) => parseInt(n, 10) || 0);
+      while (nums.length < 3) nums.push(0);
+      return { nums, pre };
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa.nums[i] !== pb.nums[i]) return pa.nums[i] > pb.nums[i] ? 1 : -1;
+    }
+    if (!pa.pre && pb.pre) return 1;
+    if (pa.pre && !pb.pre) return -1;
+    return pa.pre.localeCompare(pb.pre);
+  }
+
   async function checkUpdatesQuietly() {
-    if (!Services.prefs.getBoolPref("lumen.updates.checkEnabled", true)) return;
+    if (!Services.prefs.getBoolPref("lumen.updates.checkEnabled", false)) return;
     const last = Number(Services.prefs.getStringPref("lumen.updates.lastCheck", "0")) || 0;
     if (Date.now() - last < 24 * 60 * 60 * 1000) return;
     Services.prefs.setStringPref("lumen.updates.lastCheck", String(Date.now()));
@@ -379,10 +460,10 @@
       if (!res.ok) return;
       const list = await res.json();
       const latest = Array.isArray(list) ? list[0] : null;
-      const cur = Services.prefs.getStringPref("lumen.app.version", "0.5.0-beta");
+      const cur = Services.prefs.getStringPref("lumen.app.version", "0.6.0-beta");
       if (!latest?.tag_name) return;
       const latestClean = latest.tag_name.replace(/^v/, "");
-      if (latestClean && latestClean !== cur) {
+      if (latestClean && compareSemver(latestClean, cur) > 0) {
         const pill = document.getElementById("lumen-update-pill");
         if (pill) {
           pill.textContent = `Update ${latest.tag_name}`;
@@ -429,17 +510,26 @@
     });
 
     window.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyC") {
-        e.preventDefault();
-        toggleCompactMode();
-      } else if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === "KeyA") {
-        e.preventDefault();
-        toggleAISidebar();
-      } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        if (e.code === "Digit1") { e.preventDefault(); switchWorkspace("personal"); }
-        else if (e.code === "Digit2") { e.preventDefault(); switchWorkspace("work"); }
-        else if (e.code === "Digit3") { e.preventDefault(); switchWorkspace("dev"); }
-        else if (e.code === "Digit4") { e.preventDefault(); switchWorkspace("shopping"); }
+      if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey) {
+        if (e.code === "KeyC") {
+          e.preventDefault();
+          toggleCompactMode();
+        } else if (e.code === "KeyA") {
+          e.preventDefault();
+          toggleAISidebar();
+        } else if (e.code === "Digit1") {
+          e.preventDefault();
+          switchWorkspace("personal");
+        } else if (e.code === "Digit2") {
+          e.preventDefault();
+          switchWorkspace("work");
+        } else if (e.code === "Digit3") {
+          e.preventDefault();
+          switchWorkspace("dev");
+        } else if (e.code === "Digit4") {
+          e.preventDefault();
+          switchWorkspace("shopping");
+        }
       }
     });
 
