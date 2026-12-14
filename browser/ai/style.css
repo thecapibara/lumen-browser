@@ -538,6 +538,31 @@ html, body {
   background: var(--ai-surface-2);
 }
 
+.ai-msg.assistant pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ai-bg);
+  border: 1px solid var(--ai-border);
+  overflow-x: auto;
+  white-space: pre;
+  line-height: 1.45;
+}
+
+.ai-msg.assistant pre:last-child {
+  margin-bottom: 0;
+}
+
+.ai-msg.assistant pre code {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  white-space: pre;
+  word-break: normal;
+}
+
 .ai-msg.assistant h3,
 .ai-msg.assistant h4 {
   margin: 8px 0 4px;

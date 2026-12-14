@@ -82,14 +82,24 @@
         }
       };
 
+      const loadApiKeyForProvider = async (provider) => {
+        try {
+          apiKeyEl.value = await LumenAI.getApiKey(provider);
+        } catch (_) {
+          apiKeyEl.value = "";
+        }
+      };
+
       const loadValues = () => {
         const aiOn = Services.prefs.getBoolPref("lumen.ai.enabled", false);
         enabledEl.checked = aiOn;
         bodyEl.hidden = !aiOn;
 
-        providerEl.value = Services.prefs.getStringPref("lumen.ai.provider", "ollama");
+        const prov = Services.prefs.getStringPref("lumen.ai.provider", "ollama");
+        providerEl.value = prov;
         baseUrlEl.value = Services.prefs.getStringPref("lumen.ai.baseUrl", "http://localhost:11434");
-        apiKeyEl.value = Services.prefs.getStringPref("lumen.ai.apiKey", "");
+        apiKeyEl.value = "";
+        loadApiKeyForProvider(prov);
         modelCustomEl.value = Services.prefs.getStringPref("lumen.ai.model", "");
         pageCtxEl.checked = Services.prefs.getBoolPref("lumen.ai.pageContext", true);
         mascotEl.checked = Services.prefs.getBoolPref("lumen.ai.showMascot", true);
@@ -97,7 +107,7 @@
 
         focusSitesEl.value = Services.prefs.getStringPref("lumen.focus.blockedSites", "");
         duskDawnEl.checked = Services.prefs.getBoolPref("lumen.theme.autoDuskDawn", false);
-        updatesEl.checked = Services.prefs.getBoolPref("lumen.updates.checkEnabled", true);
+        updatesEl.checked = Services.prefs.getBoolPref("lumen.updates.checkEnabled", false);
       };
 
       enabledEl.addEventListener("change", () => {
@@ -111,6 +121,7 @@
         baseUrlEl.value = DEFAULT_URLS[providerEl.value] || "";
         Services.prefs.setStringPref("lumen.ai.baseUrl", baseUrlEl.value);
         syncProviderRows();
+        loadApiKeyForProvider(providerEl.value);
         notifyAI();
       });
 
@@ -119,11 +130,16 @@
         notifyAI();
       });
 
+      let apiKeySaveTimer = null;
       apiKeyEl.addEventListener("input", () => {
-        Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
+        clearTimeout(apiKeySaveTimer);
+        apiKeySaveTimer = setTimeout(() => {
+          LumenAI.setApiKey(providerEl.value, apiKeyEl.value.trim());
+        }, 400);
       });
-      apiKeyEl.addEventListener("change", () => {
-        Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
+      apiKeyEl.addEventListener("change", async () => {
+        clearTimeout(apiKeySaveTimer);
+        await LumenAI.setApiKey(providerEl.value, apiKeyEl.value.trim());
         notifyAI();
       });
 
@@ -141,7 +157,7 @@
       });
 
       fetchBtn.addEventListener("click", async () => {
-        Services.prefs.setStringPref("lumen.ai.apiKey", apiKeyEl.value.trim());
+        await LumenAI.setApiKey(providerEl.value, apiKeyEl.value.trim());
         modelStatusEl.textContent = "Fetching live models...";
         try {
           const models = await fetchLiveModels(providerEl.value, baseUrlEl.value, apiKeyEl.value.trim());
@@ -199,7 +215,7 @@
         updateStatusEl.textContent = "Checking GitHub Releases...";
         try {
           const latest = await LumenAI.checkLatestRelease();
-          const current = Services.prefs.getStringPref("lumen.app.version", "0.5.0-beta");
+          const current = Services.prefs.getStringPref("lumen.app.version", "0.6.0-beta");
           if (latest?.tag_name) {
             const clean = latest.tag_name.replace(/^v/, "");
             updateStatusEl.textContent =

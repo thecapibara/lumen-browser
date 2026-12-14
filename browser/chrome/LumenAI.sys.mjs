@@ -4,6 +4,15 @@
 
 import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  LumenCompanion: "chrome://browser/content/lumen/chrome/LumenCompanion.sys.mjs",
+});
+
+const AI_LOGIN_ORIGIN = "chrome://lumen-ai";
+const AI_LOGIN_REALM = "Lumen AI API Key";
+const LEGACY_API_KEY_PREF = "lumen.ai.apiKey";
+
 const DEFAULT_URLS = {
   ollama: "http://localhost:11434",
   gemini: "https://generativelanguage.googleapis.com",
@@ -31,9 +40,80 @@ async function readHttpError(res, label) {
 }
 
 export const LumenAI = {
+  async getApiKey(provider = "default") {
+    const username = String(provider || "default");
+    try {
+      const logins = await Services.logins.searchLoginsAsync({
+        origin: AI_LOGIN_ORIGIN,
+        httpRealm: AI_LOGIN_REALM,
+      });
+      const match =
+        logins.find((l) => l.username === username) ||
+        logins.find((l) => l.username === "default") ||
+        logins[0];
+      if (match?.password) {
+        return match.password;
+      }
+    } catch (_) {}
+
+    // Migrate legacy plaintext pref into Services.logins if present.
+    try {
+      const legacy = Services.prefs.getStringPref(LEGACY_API_KEY_PREF, "").trim();
+      if (legacy) {
+        await this.setApiKey(username, legacy);
+        Services.prefs.clearUserPref(LEGACY_API_KEY_PREF);
+        return legacy;
+      }
+    } catch (_) {}
+    return "";
+  },
+
+  async setApiKey(provider = "default", key = "") {
+    const username = String(provider || "default");
+    const trimmed = String(key || "").trim();
+    try {
+      const logins = await Services.logins.searchLoginsAsync({
+        origin: AI_LOGIN_ORIGIN,
+        httpRealm: AI_LOGIN_REALM,
+      });
+      const existing = logins.filter((l) => l.username === username);
+      for (const old of existing) {
+        await Services.logins.removeLoginAsync(old);
+      }
+      if (trimmed) {
+        const loginInfo = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(
+          Ci.nsILoginInfo
+        );
+        loginInfo.init(AI_LOGIN_ORIGIN, null, AI_LOGIN_REALM, username, trimmed, "", "");
+        await Services.logins.addLoginAsync(loginInfo);
+      }
+      try {
+        if (Services.prefs.prefHasUserValue(LEGACY_API_KEY_PREF)) {
+          Services.prefs.clearUserPref(LEGACY_API_KEY_PREF);
+        }
+      } catch (_) {}
+      return;
+    } catch (err) {
+      Cu.reportError(err);
+    }
+    // Last-resort fallback only if login manager is locked/unavailable.
+    Services.prefs.setStringPref(LEGACY_API_KEY_PREF, trimmed);
+  },
+
   async fetchModels(provider, baseUrl, apiKey) {
     const cleanBase = (baseUrl || DEFAULT_URLS[provider] || "").trim().replace(/\/+$/, "");
     if (provider === "ollama") {
+      try {
+        if (lazy.LumenCompanion?.isAvailable()) {
+          const res = await lazy.LumenCompanion.request(
+            `/api/ollama/tags?baseUrl=${encodeURIComponent(cleanBase)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            return (data.models || []).map((m) => m.name).filter(Boolean);
+          }
+        }
+      } catch (_) {}
       const res = await fetchWithTimeout(`${cleanBase}/api/tags`, {}, 7000);
       if (!res.ok) throw await readHttpError(res, "Ollama");
       const data = await res.json();
@@ -43,8 +123,10 @@ export const LumenAI = {
     if (provider === "gemini") {
       if (!apiKey) throw new Error("Enter a Gemini API key first.");
       const res = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-        {},
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        {
+          headers: { "x-goog-api-key": apiKey },
+        },
         10000
       );
       if (!res.ok) throw await readHttpError(res, "Gemini");
@@ -128,10 +210,13 @@ export const LumenAI = {
       if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg.content }] };
 
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cfg.apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": cfg.apiKey || "",
+          },
           body: JSON.stringify(body),
           signal,
         }

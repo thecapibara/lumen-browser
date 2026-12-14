@@ -80,19 +80,45 @@ export class LumenBridgeParent extends JSWindowActorParent {
         if (typeof opts.onboardingCompleted === "boolean") {
           Services.prefs.setBoolPref("lumen.onboarding.completed", opts.onboardingCompleted);
         }
+        if (typeof opts.firefly === "string") {
+          Services.prefs.setStringPref("lumen.firefly.mode", opts.firefly);
+        }
         break;
       }
 
       case "LumenBridge:OpenUrl": {
         const { url, where } = message.data || {};
-        if (!url) {
+        if (!url || typeof url !== "string") {
+          return;
+        }
+        const trimmed = url.trim();
+        const SAFE_ABOUT = new Set([
+          "about:preferences",
+          "about:preferences#lumenai",
+          "about:preferences#lumenAI",
+          "about:newtab",
+          "about:home",
+          "about:blank",
+          "about:privatebrowsing",
+        ]);
+        let allowed = SAFE_ABOUT.has(trimmed);
+        if (!allowed) {
+          try {
+            const parsed = Services.io.newURI(trimmed);
+            allowed = parsed.schemeIs("https") || parsed.schemeIs("http");
+          } catch (_) {
+            allowed = false;
+          }
+        }
+        if (!allowed) {
+          Cu.reportError(`LumenBridge:OpenUrl blocked unsafe URL: ${trimmed.slice(0, 120)}`);
           return;
         }
         const win = this.browsingContext?.topChromeWindow;
         if (win && typeof win.openTrustedLinkIn === "function") {
-          win.openTrustedLinkIn(url, where || "current");
+          win.openTrustedLinkIn(trimmed, where || "current");
         } else if (win?.gBrowser?.selectedBrowser) {
-          win.gBrowser.selectedBrowser.loadURI(Services.io.newURI(url), {
+          win.gBrowser.selectedBrowser.loadURI(Services.io.newURI(trimmed), {
             triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
           });
         }
