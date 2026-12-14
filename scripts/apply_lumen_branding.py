@@ -49,8 +49,6 @@ brandFullName=Lumen
 """
 
 CONFIGURE_SH = """MOZ_APP_DISPLAYNAME=Lumen
-MOZ_APP_VENDOR=Lumen
-MOZ_APP_PROFILE=Lumen
 MOZ_APP_REMOTINGNAME=lumen
 MOZ_MACBUNDLE_ID=lumenbrowser
 """
@@ -138,6 +136,21 @@ def main() -> int:
     # Sanity: no leftover "Nightly" in brand names
     leftovers = re.findall(r"Nightly", (dst / "locales/en-US/brand.ftl").read_text())
     assert not leftovers, "brand.ftl still mentions Nightly"
+
+    # Isolate vendor/profile in browser/moz.configure (Firefox 164 rejects project_flag in configure.sh)
+    moz_conf = engine / "browser" / "moz.configure"
+    if moz_conf.is_file():
+        mc_text = moz_conf.read_text(encoding="utf-8")
+        mc_text = mc_text.replace(
+            'imply_option("MOZ_APP_VENDOR", "Mozilla")',
+            'imply_option("MOZ_APP_VENDOR", "Lumen")',
+        )
+        if 'imply_option("MOZ_APP_PROFILE"' not in mc_text:
+            mc_text = mc_text.replace(
+                'imply_option("MOZ_APP_VENDOR", "Lumen")',
+                'imply_option("MOZ_APP_VENDOR", "Lumen")\nimply_option("MOZ_APP_PROFILE", "lumen")',
+            )
+        moz_conf.write_text(mc_text, encoding="utf-8")
 
     print(f"Lumen branding applied: {dst} ({replaced} PNG icons replaced)")
     return 0

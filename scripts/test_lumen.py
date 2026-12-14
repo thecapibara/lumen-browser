@@ -64,8 +64,8 @@ class LumenInvariantTests(unittest.TestCase):
         self.assertIn('id="lumen-ai-frame" src="about:blank"', patches)
 
         branding = (ROOT / "scripts" / "apply_lumen_branding.py").read_text(encoding="utf-8")
-        self.assertIn("MOZ_APP_VENDOR=Lumen", branding)
-        self.assertIn("MOZ_APP_PROFILE=Lumen", branding)
+        self.assertIn('imply_option("MOZ_APP_VENDOR", "Lumen")', branding)
+        self.assertIn('imply_option("MOZ_APP_PROFILE", "lumen")', branding)
 
         pkg_linux = (ROOT / "installer" / "linux" / "package_linux.py").read_text(encoding="utf-8")
         self.assertIn("libgtk-3-0t64 | libgtk-3-0", pkg_linux)
