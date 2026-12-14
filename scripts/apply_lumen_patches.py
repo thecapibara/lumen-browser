@@ -580,7 +580,7 @@ pref("lumen.theme.autoDuskDawn", false);
 pref("lumen.updates.checkEnabled", false);
 pref("lumen.updates.lastCheck", "0");
 pref("browser.tabs.splitView.enabled", true);
-pref("browser.tabs.hoverPreview.showPidAndActiveness", false);""".replace("__LUMEN_APP_VERSION__", app_version)
+pref("browser.tabs.tooltipsShowPidAndActiveness", false);""".replace("__LUMEN_APP_VERSION__", app_version)
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
     full_block = f"{begin}\n{block}\n{end}"
     if pattern.search(text):

@@ -22,7 +22,7 @@
   ChromeUtils.defineESModuleGetters(lazy, {
     ContextualIdentityService:
       "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
-    SessionStore: "resource:///modules/sessionstore/SessionStore.sys.mjs",
+    SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   });
 
   const WORKSPACES = [
@@ -92,7 +92,7 @@
         0;
       if (fallbackPid) pids = [fallbackPid];
     }
-    const pidSet = new Set(pids.filter(Boolean));
+    const pidSet = new Set(pids.map((p) => Number(p)).filter((p) => p > 0));
 
     const info = await getCachedProcInfo();
     if (!info || !pidSet.size) {
@@ -101,12 +101,12 @@
     }
 
     let bytes = 0;
-    if (pidSet.has(info.pid)) {
+    if (pidSet.has(Number(info.pid))) {
       bytes += info.memory || 0;
     }
     if (Array.isArray(info.children)) {
       for (const proc of info.children) {
-        if (pidSet.has(proc.pid)) {
+        if (pidSet.has(Number(proc.pid))) {
           bytes += proc.memory || 0;
         }
       }
@@ -123,16 +123,23 @@
   }
 
   function initTabMemoryPreview() {
-    gBrowser?.tabContainer?.addEventListener("mouseover", (e) => {
-      const tab = e.target?.closest?.("tab");
+    document.addEventListener("mouseover", (e) => {
+      const tab = e.target?.closest?.("tab.tabbrowser-tab, tab");
       if (tab) {
         hoveredTab = tab;
         updateTabMemoryLabel(tab);
       }
     });
     document.addEventListener("popupshowing", (e) => {
-      if (e.target?.id === "tab-preview-panel" && hoveredTab) {
-        updateTabMemoryLabel(hoveredTab);
+      if (e.target?.id === "tab-preview-panel") {
+        const tab =
+          e.target.triggerNode?.closest?.("tab.tabbrowser-tab, tab") ||
+          document.querySelector("#tabbrowser-tabs tab:hover") ||
+          hoveredTab;
+        if (tab) {
+          hoveredTab = tab;
+          updateTabMemoryLabel(tab);
+        }
       }
     });
   }
